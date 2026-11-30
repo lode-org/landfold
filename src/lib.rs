@@ -54,6 +54,7 @@ pub mod readcon;
 pub mod replica;
 pub mod scale;
 pub mod search;
+pub mod sketchmap;
 pub mod stress;
 pub mod trajectory;
 pub mod transfer;
@@ -116,6 +117,7 @@ pub use readcon::{read_trajectory_batch, read_trajectory_frames, read_trajectory
 pub use replica::ReplicaOpts;
 pub use scale::{ScaleReport, StretchReport, suggest_alpha, suggest_scale};
 pub use search::StochOpts;
+pub use sketchmap::{SketchMap2d, SketchMapExponents, SketchMapMinimizer};
 pub use stress::{Stress, StressEval, query_chi};
 pub use trajectory::FrameBatch;
 pub use transfer::{FUN_SPEC_HELP, Transfer, TransferMode};

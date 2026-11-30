@@ -14,6 +14,11 @@
   Gaussian partition of centered rows and a score-aware subset medoid.
 - `pairwise_euclid` accepts a single coordinate column. That Gram is
   column-major, and both paths now read it in standard layout.
+- Add `sketchmap`: a 2-D sketch-map fitted from a dissimilarity matrix, with
+  out-of-sample projection by distance rows, embedding novelty and
+  farthest-point landmarks. `SketchMapMinimizer::FixedStep`, the default, is
+  the unnormalized fixed-step stress descent from classical MDS that amsel
+  shipped; `SketchMapMinimizer::ConjugateGradient` runs `embed`.
 
 ## 0.1.0
 
