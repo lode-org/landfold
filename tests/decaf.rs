@@ -253,7 +253,14 @@ fn perturbed_fcc_copper_shells() -> Array2<f64> {
 #[test]
 fn perturbed_fcc_copper_has_no_single_majority_class() {
     let shells = perturbed_fcc_copper_shells();
-    let fitted = decaf_from_descriptors(shells.view(), &DecafOptions::default()).unwrap();
+    // The published first-minimum rule takes a shoulder ripple of the one
+    // neighbor-shell mode as a gap; the separating-gap rule is the one for a
+    // cloud with no gap.
+    let options = DecafOptions {
+        bandwidth: BandwidthChoice::SeparatingGap { sigma: 0.0092 },
+        ..DecafOptions::default()
+    };
+    let fitted = decaf_from_descriptors(shells.view(), &options).unwrap();
     let mut counts = vec![0usize; fitted.n_classes()];
     for &label in fitted.labels() {
         counts[label] += 1;

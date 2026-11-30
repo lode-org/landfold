@@ -34,13 +34,17 @@ pub enum DimensionChoice {
 /// Mean-shift bandwidth selection.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum BandwidthChoice {
-    /// First gap of the Gaussian-smeared pair-distance distribution from the
-    /// paper, using the supplied smearing width. A dip counts only when it
-    /// falls to half the mode on its left, a later mode recovers, and at
-    /// least five percent of pairs lie beyond it. A gapless cloud uses the
-    /// median nearest-neighbor distance, unless the distances are a single
-    /// shell at the diameter.
+    /// First minimum of the Gaussian-smeared pair-distance distribution from
+    /// the paper, using the supplied smearing width. A distribution with no
+    /// minimum uses its diameter.
     Paper { sigma: f64 },
+    /// First separating gap of the same smeared distribution. A dip counts
+    /// only when it falls to half the mode on its left, a later mode
+    /// recovers, and at least five percent of pairs lie beyond it, so a
+    /// shoulder ripple of one mode is not a gap. A gapless cloud, such as a
+    /// glass, uses the median nearest-neighbor distance, unless the
+    /// distances are a single shell at the diameter.
+    SeparatingGap { sigma: f64 },
     /// Explicit mean-shift radius.
     Fixed(f64),
 }
@@ -260,7 +264,9 @@ pub fn decaf_from_dissimilarity(
             representatives: vec![0],
             bandwidth: match options.bandwidth {
                 BandwidthChoice::Fixed(value) => value,
-                BandwidthChoice::Paper { sigma } => sigma,
+                BandwidthChoice::Paper { sigma } | BandwidthChoice::SeparatingGap { sigma } => {
+                    sigma
+                }
             },
         });
     }
@@ -280,6 +286,9 @@ pub fn decaf_from_dissimilarity(
     let bandwidth = match options.bandwidth {
         BandwidthChoice::Fixed(value) => value,
         BandwidthChoice::Paper { sigma } => paper_bandwidth(embedded.view(), sigma)?,
+        BandwidthChoice::SeparatingGap { sigma } => {
+            separating_gap_bandwidth(embedded.view(), sigma)?
+        }
     };
     validate_effective_bandwidth(bandwidth)?;
     let centers = mean_shift(
@@ -337,7 +346,7 @@ fn validate_options(options: &DecafOptions) -> Result<()> {
         return Err(LandfoldError::LowDim { low: 0, high: 0 });
     }
     let bandwidth_value = match options.bandwidth {
-        BandwidthChoice::Paper { sigma } => sigma,
+        BandwidthChoice::Paper { sigma } | BandwidthChoice::SeparatingGap { sigma } => sigma,
         BandwidthChoice::Fixed(value) => value,
     };
     if !bandwidth_value.is_finite() || bandwidth_value <= 0.0 {
@@ -421,7 +430,6 @@ fn bandwidth_grid_is_too_coarse(bins: usize) -> bool {
     bins < 21
 }
 
-#[cfg(test)]
 fn first_density_minimum(density: &[f64]) -> Option<(usize, usize)> {
     let mut index = 1;
     while index + 1 < density.len() {
@@ -450,7 +458,24 @@ fn kernel_window(distances: &[f64], lower: f64, upper: f64) -> std::ops::Range<u
     start..end
 }
 
+/// How a smeared pair-distance density is turned into a mean-shift radius.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum GapRule {
+    /// [`BandwidthChoice::Paper`].
+    FirstMinimum,
+    /// [`BandwidthChoice::SeparatingGap`].
+    Separating,
+}
+
 fn paper_bandwidth(points: ArrayView2<f64>, sigma: f64) -> Result<f64> {
+    smeared_bandwidth(points, sigma, GapRule::FirstMinimum)
+}
+
+fn separating_gap_bandwidth(points: ArrayView2<f64>, sigma: f64) -> Result<f64> {
+    smeared_bandwidth(points, sigma, GapRule::Separating)
+}
+
+fn smeared_bandwidth(points: ArrayView2<f64>, sigma: f64, rule: GapRule) -> Result<f64> {
     let mut distances = pair_distances(points);
     distances.sort_by(f64::total_cmp);
     let max_distance = distances.iter().copied().fold(0.0_f64, f64::max);
@@ -487,6 +512,13 @@ fn paper_bandwidth(points: ArrayView2<f64>, sigma: f64) -> Result<f64> {
             .iter()
             .map(|distance| (-0.5 * ((x - distance) / sigma).powi(2)).exp())
             .sum();
+    }
+    if rule == GapRule::FirstMinimum {
+        if let Some((start, end)) = first_density_minimum(&density) {
+            let minimum = (start + end) as f64 * 0.5;
+            return Ok(minimum * step + 0.5 * bin_width);
+        }
+        return Ok(max_distance);
     }
     if let Some(bandwidth) = separating_valley(&density, &distances, step, bin_width) {
         return Ok(bandwidth);
@@ -1009,7 +1041,7 @@ mod tests {
             let step = index as f64;
             step + 0.37 * (step * 1.6180339887).sin()
         });
-        let bandwidth = paper_bandwidth(points.view(), 0.0092).unwrap();
+        let bandwidth = separating_gap_bandwidth(points.view(), 0.0092).unwrap();
         let diameter = (points[(39, 0)] - points[(0, 0)]).abs();
         assert!(
             bandwidth < 0.25 * diameter,
