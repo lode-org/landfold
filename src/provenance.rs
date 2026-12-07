@@ -319,6 +319,82 @@ impl Provenance {
         }
         Ok(())
     }
+
+    /// Serialize this provenance record as a compact `landfold.provenance.v1` JSON object.
+    pub fn to_json(&self) -> Value {
+        let mut obj = serde_json::Map::new();
+        obj.insert("schema".into(), json!(self.schema));
+        obj.insert("run_id".into(), json!(self.run_id));
+        obj.insert("input_digest".into(), json!(self.input_digest));
+        obj.insert("engine_id".into(), json!(self.engine_id));
+        if let Some(ref rev) = self.eindir_revision {
+            obj.insert("eindir_revision".into(), json!(rev));
+        }
+        obj.insert("protocol_family".into(), json!(self.protocol_family));
+        obj.insert("protocol_major".into(), json!(self.protocol_major));
+        obj.insert("protocol_minor".into(), json!(self.protocol_minor));
+        obj.insert("abi_layout_revision".into(), json!(self.abi_layout_revision));
+        obj.insert("abi_major".into(), json!(self.abi_major));
+        obj.insert("abi_minor".into(), json!(self.abi_minor));
+        obj.insert("dlpack_major".into(), json!(self.dlpack_major));
+        obj.insert("dlpack_minor".into(), json!(self.dlpack_minor));
+        Value::Object(obj)
+    }
+
+    /// Parse and validate a `landfold.provenance.v1` JSON object.
+    pub fn from_json(value: &Value) -> Result<Self, String> {
+        let object = value
+            .as_object()
+            .ok_or_else(|| "provenance must be a JSON object".to_owned())?;
+        let text = |key: &str| -> Result<String, String> {
+            object
+                .get(key)
+                .and_then(Value::as_str)
+                .map(str::to_owned)
+                .ok_or_else(|| format!("provenance.{key} must be a string"))
+        };
+        let optional_text = |key: &str| -> Result<Option<String>, String> {
+            match object.get(key) {
+                None | Some(Value::Null) => Ok(None),
+                Some(Value::String(s)) => Ok(Some(s.clone())),
+                Some(_) => Err(format!("provenance.{key} must be a string or null")),
+            }
+        };
+        let u16_field = |key: &str| -> Result<u16, String> {
+            let n = object
+                .get(key)
+                .and_then(Value::as_u64)
+                .ok_or_else(|| format!("provenance.{key} must be a non-negative integer"))?;
+            u16::try_from(n).map_err(|_| format!("provenance.{key} exceeds u16"))
+        };
+        let u32_field = |key: &str| -> Result<u32, String> {
+            let n = object
+                .get(key)
+                .and_then(Value::as_u64)
+                .ok_or_else(|| format!("provenance.{key} must be a non-negative integer"))?;
+            u32::try_from(n).map_err(|_| format!("provenance.{key} exceeds u32"))
+        };
+        let schema = text("schema")?;
+        if schema != PROVENANCE_SCHEMA {
+            return Err(format!(
+                "expected provenance schema {PROVENANCE_SCHEMA}, got {schema:?}"
+            ));
+        }
+        Self::from_fields(
+            text("run_id")?,
+            text("input_digest")?,
+            text("engine_id")?,
+            optional_text("eindir_revision")?,
+            text("protocol_family")?,
+            u16_field("protocol_major")?,
+            u16_field("protocol_minor")?,
+            u32_field("abi_layout_revision")?,
+            u16_field("abi_major")?,
+            u16_field("abi_minor")?,
+            u16_field("dlpack_major")?,
+            u16_field("dlpack_minor")?,
+        )
+    }
 }
 
 #[cfg(test)]

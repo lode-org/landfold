@@ -9,7 +9,66 @@
 
 use ndarray::{Array1, Array2, ArrayView1, ArrayView2};
 
+use crate::artifact::{
+    FES_CSV_KT_HEADER, FES_CSV_PROVENANCE_HEADER, FES_CSV_SCHEMA_HEADER, FES_SCHEMA,
+};
 use crate::error::{LandfoldError, Result};
+use crate::provenance::Provenance;
+
+/// Parsed metadata carried by versioned `# landfold-*` CSV comment headers.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FesCsvMetadata {
+    pub schema: Option<String>,
+    pub kt: Option<f64>,
+    pub provenance: Option<Provenance>,
+}
+
+/// Parse and validate versioned `# landfold-*` comment headers from an FES CSV string.
+pub fn parse_fes_csv_header(text: &str) -> std::result::Result<FesCsvMetadata, String> {
+    let mut schema = None;
+    let mut kt = None;
+    let mut provenance = None;
+
+    for raw_line in text.lines() {
+        let line = raw_line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        if !line.starts_with('#') {
+            break;
+        }
+        if let Some(rest) = line.strip_prefix(FES_CSV_SCHEMA_HEADER.trim_end()) {
+            let value = rest.trim();
+            if value != FES_SCHEMA {
+                return Err(format!(
+                    "expected CSV schema {FES_SCHEMA}, got {value:?}"
+                ));
+            }
+            schema = Some(value.to_owned());
+        } else if let Some(rest) = line.strip_prefix(FES_CSV_KT_HEADER.trim_end()) {
+            let value: f64 = rest
+                .trim()
+                .parse()
+                .map_err(|_| format!("invalid # landfold-kt header value {:?}", rest.trim()))?;
+            if !value.is_finite() || value <= 0.0 {
+                return Err(format!(
+                    "# landfold-kt must be finite and positive, got {value}"
+                ));
+            }
+            kt = Some(value);
+        } else if let Some(rest) = line.strip_prefix(FES_CSV_PROVENANCE_HEADER.trim_end()) {
+            let json: serde_json::Value = serde_json::from_str(rest.trim())
+                .map_err(|e| format!("malformed JSON in # landfold-provenance header: {e}"))?;
+            provenance = Some(Provenance::from_json(&json)?);
+        }
+    }
+
+    Ok(FesCsvMetadata {
+        schema,
+        kt,
+        provenance,
+    })
+}
 
 #[derive(Clone, Debug)]
 pub struct Histogram1d {
@@ -659,6 +718,42 @@ impl FreeEnergy {
     }
 
     pub fn write_csv(&self, w: &mut impl std::io::Write) -> std::io::Result<()> {
+        self.write_csv_body(w)
+    }
+
+    /// Write the FES CSV preceded by versioned `# landfold-schema`, optional
+    /// `# landfold-kt`, and optional `# landfold-provenance` comment headers.
+    /// The numeric grid columns (`# x y F rho` and rows) are unchanged.
+    pub fn write_csv_with_provenance(
+        &self,
+        w: &mut impl std::io::Write,
+        kt: Option<f64>,
+        provenance: Option<&Provenance>,
+    ) -> std::io::Result<()> {
+        self.validate_state_for_io()?;
+        writeln!(w, "{FES_CSV_SCHEMA_HEADER}{FES_SCHEMA}")?;
+        if let Some(kt_val) = kt {
+            if !kt_val.is_finite() || kt_val <= 0.0 {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::InvalidInput,
+                    "kt must be finite and positive",
+                ));
+            }
+            writeln!(w, "{FES_CSV_KT_HEADER}{kt_val}")?;
+        }
+        if let Some(prov) = provenance {
+            prov.validate().map_err(|msg| {
+                std::io::Error::new(std::io::ErrorKind::InvalidInput, msg)
+            })?;
+            let encoded = serde_json::to_string(&prov.to_json()).map_err(|e| {
+                std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string())
+            })?;
+            writeln!(w, "{FES_CSV_PROVENANCE_HEADER}{encoded}")?;
+        }
+        self.write_csv_body(w)
+    }
+
+    fn write_csv_body(&self, w: &mut impl std::io::Write) -> std::io::Result<()> {
         self.validate_state_for_io()?;
         writeln!(w, "# x y F rho")?;
         let ny = self.f.nrows();

@@ -231,6 +231,45 @@ fn fes_csv_matches_half_density_golden() {
 }
 
 #[test]
+fn fes_csv_with_provenance_round_trips_and_keeps_numeric_body() {
+    let mut h = Histogram2d::new(0.0, 2.0, 2, 0.0, 2.0, 2).unwrap();
+    h.add(0.5, 0.5, 1.0).unwrap();
+    h.add(0.5, 0.5, 1.0).unwrap();
+    h.add(1.5, 1.5, 1.0).unwrap();
+    let fes = FreeEnergy::from_histogram(&h, 0.168).unwrap();
+    let prov = landfold::Provenance::new_with_eindir_revision(
+        "run-42",
+        format!("sha256:{}", "a".repeat(64)),
+        "rgpot",
+        "eindir.objective",
+        1,
+        0,
+        3,
+        1,
+        0,
+        "b".repeat(40),
+    )
+    .unwrap();
+
+    let mut plain = Vec::new();
+    fes.write_csv(&mut plain).unwrap();
+    let plain_str = String::from_utf8(plain).unwrap();
+
+    let mut with_prov = Vec::new();
+    fes.write_csv_with_provenance(&mut with_prov, Some(0.168), Some(&prov))
+        .unwrap();
+    let with_prov_str = String::from_utf8(with_prov).unwrap();
+
+    // Numeric grid and `# x y F rho` suffix are byte-for-byte identical.
+    assert!(with_prov_str.ends_with(&plain_str));
+
+    let meta = landfold::parse_fes_csv_header(&with_prov_str).unwrap();
+    assert_eq!(meta.schema.as_deref(), Some(landfold::FES_SCHEMA));
+    assert_relative_eq!(meta.kt.unwrap(), 0.168, epsilon = 1e-15);
+    assert_eq!(meta.provenance.as_ref(), Some(&prov));
+}
+
+#[test]
 fn fes_svg_is_a_heatmap() {
     let mut h = Histogram2d::new(0.0, 2.0, 2, 0.0, 2.0, 2).unwrap();
     h.add(0.5, 0.5, 1.0).unwrap();
