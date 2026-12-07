@@ -143,7 +143,7 @@ pub fn frames_batch(frames: &[ConFrame]) -> Result<FrameBatch> {
     }
     let metadata = frames
         .iter()
-        .map(|frame| frame.header.metadata.clone())
+        .map(|frame| frame.header.metadata.to_map())
         .collect();
     let mut batch =
         FrameBatch::new_with_metadata(positions, atom_ids, frame_ids, length_unit, metadata)?;
@@ -183,7 +183,7 @@ mod tests {
         let mut builder = ConFrameBuilder::new([10.0; 3], [90.0; 3]);
         builder.add_atom("H", x, 1.0, 2.0, [false; 3], 0, 1.0);
         builder.add_atom("H", x + 1.0, 1.0, 2.0, [false; 3], 1, 1.0);
-        builder.build()
+        builder.build().expect("valid test CON frame")
     }
 
     #[test]
@@ -262,7 +262,7 @@ mod tests {
         metadata.insert("units".into(), serde_json::json!({"length": "angstrom"}));
         metadata.insert("energy".into(), serde_json::json!(-1.25));
         metadata.insert("generator".into(), serde_json::json!("eon"));
-        first.header.metadata = metadata;
+        first.header.metadata = readcon_core::types::FrameMeta::from_map(metadata);
 
         let batch = frames_batch(&[first, frame(2.0)]).expect("convert CON frames");
         assert_eq!(

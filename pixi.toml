@@ -10,7 +10,20 @@ test = "echo 'run cargo test on rg.terra, not locally'"
 fmt = "cargo fmt --all -- --check"
 
 [dependencies]
-rust = ">=1.82"
+rust = ">=1.88,<2"
+
+[feature.docs.dependencies]
+python = ">=3.10,<3.15"
+sphinx = ">=7,<9"
+
+[feature.docs.pypi-dependencies]
+shibuya        = ">=2026.1.9,<2027"
+myst-parser    = ">=4.0.0,<5"
+sphinx-sitemap = ">=2.7.0,<3"
+
+[feature.docs.tasks]
+docs-build = "python -m sphinx -b html docs/source docs/build -E -q"
 
 [environments]
 default = { solve-group = "default" }
+docs    = { features = ["docs"], solve-group = "default" }
