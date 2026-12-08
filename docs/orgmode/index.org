@@ -3,26 +3,54 @@
 #+DATE: <2026-08-19 Wed>
 #+DESCRIPTION: Landscape And Nonlinear Distance Folding Onto Low Dimensions
 #+STATUS: Active
+#+OPTIONS: toc:nil num:nil
 
 * About
 
 ~landfold~ (Landscape And Nonlinear Distance Folding Onto Low
-Dimensions) is an MIT library for sigmoid-distance embedding of
-high-dimensional molecular data (Ceriotti, Tribello, Parrinello, PNAS
-2011, DOI [[https://doi.org/10.1073/pnas.1108486108][10.1073/pnas.1108486108]]).
+Dimensions) is an MIT-licensed Rust library, CLI binary, and Python
+extension for sigmoid-distance (sketch-map) embedding of
+high-dimensional molecular data (Ceriotti, Tribello, Parrinello,
+/PNAS/ *2011*, DOI [[https://doi.org/10.1073/pnas.1108486108][10.1073/pnas.1108486108]]).
 
 * Tools
 
-| Subcommand | Role |
-|------------+------|
-| =embed= | Torgerson MDS init + standard full-pair CG (or =--stoch=) |
-| =project= | coarse then fine χ grid + =--refine= (JCTC 2013) |
-| =landmarks= | Gonzalez farthest-point; =--voronoi= masses |
-| =dist= | pairwise |
-| =mds= | classical Torgerson MDS; =--distances= dumps the sign-invariant pairwise |
-| =fes= | =F=-ln(ρ/ρ_max)= CSV/SVG + integer CN histogram |
+| Subcommand  | Role                                                                                                    |
+|-------------+---------------------------------------------------------------------------------------------------------|
+| =embed=     | Torgerson MDS init + Polak-Ribiere CG (=Solver::Standard=), =--stoch=, =--anneal=, =--replica=, =--highs= |
+| =project=   | coarse then fine χ grid + =--refine= (JCTC 2013)                                                        |
+| =landmarks= | Gonzalez farthest-point selection; =--voronoi= masses                                                   |
+| =dist=      | high- and low-dimensional pairwise distances and histograms                                             |
+| =mds=       | classical Torgerson MDS; =--distances= dumps sign-invariant pairwise distances                          |
+| =fes=       | occupancy free-energy surface =F = -ln(ρ/ρ_max)= CSV/SVG + integer CN histogram                         |
 
-Optional =--features python= is pyo3/numpy 0.29 (one major with dlpk
-0.4.1). The packaged Chemparseplot bridge is installed with
-=pip install 'landfold[chemparseplot]'=. See [[file:spec.org][spec.org]] and
-[[file:getting-started.org][getting-started.org]].
+* Installation and optional features
+
+- *Rust library and CLI*: =cargo build --release= (optional Cargo
+  features: =parallel=, =python=, =plot=, =highs=, =readcon=,
+  =readcon-chemfiles=, =hdf5=).
+- *Python bindings*: =pip install landfold= (Python >= 3.10,
+  =numpy>=2.0,<3=). Optional =--features python= uses pyo3/numpy 0.29
+  (shared major with =dlpk= 0.4.1).
+- *Chemparseplot bridge*: =pip install 'landfold[chemparseplot]'=
+  (=chemparseplot[neb]>=1.15,<2=).
+
+See [[file:getting-started.org][Getting started]] for build and CLI
+workflows, and [[file:spec.org][landfold specification]] for transfers,
+stress definitions, solvers, and the C++ oracle parity contract.
+
+* Ecosystem
+
+- [[https://eindir.rgoswami.me][eindir]] --- typed ND objective and sampling primitives
+- [[https://readcon.rgoswami.me][readcon]] --- CON/CONVEL trajectory ingestion (=readcon-core= v0.26.0)
+- [[https://chemparseplot.rgoswami.me][chemparseplot]] --- energy and FES representation plotting
+- [[https://rgpycrumbs.rgoswami.me][rgpycrumbs]] --- chemical physics CLI visualization helpers
+
+#+begin_export rst
+.. toctree::
+   :maxdepth: 2
+   :caption: Documentation
+
+   Getting started <getting-started>
+   Specification <spec>
+#+end_export

@@ -13,16 +13,18 @@ fmt = "cargo fmt --all -- --check"
 rust = ">=1.88,<2"
 
 [feature.docs.dependencies]
-python = ">=3.10,<3.15"
-sphinx = ">=7,<9"
+python = ">=3.11,<3.15"
+sphinx = ">=8,<9"
 
 [feature.docs.pypi-dependencies]
-shibuya        = ">=2026.1.9,<2027"
-myst-parser    = ">=4.0.0,<5"
-sphinx-sitemap = ">=2.7.0,<3"
+pypandoc-binary   = ">=1.15,<2"
+shibuya           = ">=2026.1.9,<2027"
+sphinx-copybutton = ">=0.5.2,<1"
+sphinx-design     = ">=0.8.0,<1"
+sphinx-sitemap    = ">=2.7.0,<3"
 
 [feature.docs.tasks]
-docs-build = "python -m sphinx -b html docs/source docs/build -E -q"
+docs-build = "python docs/build.py --output docs/build"
 
 [environments]
 default = { solve-group = "default" }
