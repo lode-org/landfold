@@ -54,7 +54,7 @@ jobs:
           toolchain: "1.88.0"
           components: clippy
       - name: Install Python development headers
-        run: sudo apt-get update && sudo apt-get install --yes cmake libhdf5-dev pkg-config python3-dev
+        run: sudo apt-get update && sudo apt-get install --yes cmake libfontconfig1-dev libhdf5-dev pkg-config python3-dev
       - name: Validate metadata and Python pin
         run: |
           cargo metadata --locked --no-deps --format-version 1 >/dev/null
