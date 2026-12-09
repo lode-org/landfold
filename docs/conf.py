@@ -1,0 +1,98 @@
+"""Sphinx configuration for the landfold Org-mode manual."""
+from pathlib import Path
+
+project = "landfold"
+copyright = "2026--present, landfold developers"
+author = "Rohit Goswami"
+version = "0.1.0"
+release = "0.1.0"
+
+extensions = [
+    "sphinx.ext.mathjax",
+    "sphinx_copybutton",
+    "sphinx_design",
+    "sphinx_sitemap",
+]
+
+source_suffix = {".rst": "restructuredtext"}
+templates_path = ["_templates"]
+exclude_patterns = ["_build"]
+
+copybutton_prompt_text = r"\$ |>>> |\.\.\. "
+copybutton_prompt_is_regexp = True
+
+html_theme = "shibuya"
+html_baseurl = "https://landfold.rgoswami.me/"
+html_extra_path = ["robots.txt", "llms.txt"]
+html_show_sourcelink = False
+sitemap_url_scheme = "{link}"
+
+html_theme_options = {
+    "github_url": "https://github.com/lode-org/landfold",
+    "accent_color": "teal",
+    "dark_code": True,
+    "nav_links": [
+        {"title": "Getting started", "url": "getting-started"},
+        {"title": "Specification", "url": "spec"},
+        {
+            "title": "Ecosystem",
+            "children": [
+                {
+                    "title": "eindir",
+                    "url": "https://eindir.rgoswami.me",
+                    "summary": "Typed primitives for ND objectives and sampling",
+                },
+                {
+                    "title": "chemparseplot",
+                    "url": "https://chemparseplot.rgoswami.me",
+                    "summary": "Parsing and plotting chemical physics outputs",
+                },
+                {
+                    "title": "readcon",
+                    "url": "https://readcon.rgoswami.me",
+                    "summary": "Fast CON/CONVEL chemical trajectory parser and writer",
+                },
+                {
+                    "title": "rgpycrumbs",
+                    "url": "https://rgpycrumbs.rgoswami.me",
+                    "summary": "Pure-Python utilities and CLI plotting bridges",
+                },
+            ],
+        },
+    ],
+}
+
+html_context = {
+    "source_type": "github",
+    "source_user": "lode-org",
+    "source_repo": "landfold",
+    "source_version": "main",
+    "source_docs_path": "/docs/orgmode/",
+}
+
+html_sidebars = {
+    "**": [
+        "sidebars/localtoc.html",
+        "sidebars/edit-this-page.html",
+        "sidebars/repo-stats.html",
+    ],
+}
+
+
+def _edit_org_source(app, pagename, templatename, context, doctree):
+    """Link 'Edit this page' to the Org source; RST is generated."""
+    org = Path(__file__).resolve().parent / "orgmode" / f"{pagename}.org"
+    if not org.is_file():
+        context["edit_source_link"] = lambda filename: None
+        return
+    url = (
+        "https://github.com/"
+        f"{html_context['source_user']}/{html_context['source_repo']}/blob/"
+        f"{html_context['source_version']}{html_context['source_docs_path']}"
+        f"{pagename}.org"
+    )
+    context["edit_source_link"] = lambda filename: url
+
+
+def setup(app):
+    app.connect("html-page-context", _edit_org_source, priority=900)

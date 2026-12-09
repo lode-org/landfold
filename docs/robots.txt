@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+
+Sitemap: https://landfold.rgoswami.me/sitemap.xml
+
+# Machine-readable documentation indices:
+#   https://landfold.rgoswami.me/llms.txt
+#   https://landfold.rgoswami.me/llms-full.txt

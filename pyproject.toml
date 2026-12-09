@@ -9,10 +9,10 @@ description = "Landscape And Nonlinear Distance Folding Onto Low Dimensions"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { file = "LICENSE" }
-dependencies = ["numpy>=2.0"]
+dependencies = ["numpy>=2.0,<3"]
 
 [project.optional-dependencies]
-chemparseplot = ["chemparseplot[neb]>=1.11"]
+chemparseplot = ["chemparseplot[neb]>=1.15,<2"]
 
 [tool.maturin]
 features = ["python"]
