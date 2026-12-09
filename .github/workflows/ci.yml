@@ -34,6 +34,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: "1.88.0"
+          components: clippy
       - name: Install native trajectory dependencies
         if: matrix.name == 'chemfiles-hdf5'
         run: sudo apt-get update && sudo apt-get install --yes cmake libhdf5-dev pkg-config
@@ -51,6 +52,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: "1.88.0"
+          components: clippy
       - name: Install Python development headers
         run: sudo apt-get update && sudo apt-get install --yes cmake libhdf5-dev pkg-config python3-dev
       - name: Validate metadata and Python pin
@@ -80,6 +82,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: "1.88.0"
+          components: clippy
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: "3.12"
@@ -114,7 +117,7 @@ jobs:
                       ref = m.group(1)
                       if not re.search(r"@[0-9a-f]{40}$", ref):
                           bad.append(f"{wf}:{lineno}: unpinned action {ref}")
-                  if re.search(r'python-version:\s*["']?3\.x["']?', line):
+                  if re.search(r'python-version:\s*["\x27]?3\.x["\x27]?', line):
                       bad.append(f"{wf}:{lineno}: floating python-version 3.x")
           if bad:
               sys.exit("\n".join(bad))
