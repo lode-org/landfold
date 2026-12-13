@@ -16,6 +16,7 @@ map and colour it by the measured probability of reaching B first.
 
    Each occupied cell averages the committors of the frames inside it.
    The four numbered clusters are independent reference structures.
+
 #+end_export
 
 [[file:getting-started.org][Reproduce the map]] and [[file:spec.org][compare it with occupancy]].

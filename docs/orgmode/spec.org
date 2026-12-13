@@ -159,6 +159,7 @@ equilibrium sampling or the appropriate statistical weights.
 #+begin_export rst
 .. figure:: /_figures/landfold/lj38_committor-web.png
    :alt: Estimated probability of reaching basin B across occupied bins of the LJ38 map.
+
 #+end_export
 
 Data adapted from M. Ceriotti, [[https://www.epfl.ch/labs/cosmo/index-html/teaching/page-110059-en-html/][EPFL COSMO exercise 5]] (2019).
