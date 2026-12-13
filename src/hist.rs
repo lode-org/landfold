@@ -620,10 +620,10 @@ impl FreeEnergy {
         let mut x_centers = Array1::zeros(nx);
         let mut y_centers = Array1::zeros(ny);
         for i in 0..nx {
-            x_centers[i] = 0.5 * (h.x_edges[i] + h.x_edges[i + 1]);
+            x_centers[i] = h.x_edges[i].midpoint(h.x_edges[i + 1]);
         }
         for i in 0..ny {
-            y_centers[i] = 0.5 * (h.y_edges[i] + h.y_edges[i + 1]);
+            y_centers[i] = h.y_edges[i].midpoint(h.y_edges[i + 1]);
         }
         let mut rho = counts.clone();
         let area = ((h.x_edges[nx] - h.x_edges[0]) / nx as f64)
@@ -662,7 +662,19 @@ impl FreeEnergy {
                 for ix in 0..nx {
                     let r = rho[(iy, ix)];
                     if r > 0.0 {
-                        f[(iy, ix)] = Some(-kt * (r / rmax).ln());
+                        // A representable pair of densities can have a ratio
+                        // smaller than the least positive floating point value.
+                        let ratio = r / rmax;
+                        let reduced = if ratio.is_normal() {
+                            -ratio.ln()
+                        } else {
+                            rmax.ln() - r.ln()
+                        };
+                        let value = kt * reduced;
+                        if !value.is_finite() {
+                            return Err(LandfoldError::Msg("free energy overflowed".into()));
+                        }
+                        f[(iy, ix)] = Some(value);
                     }
                 }
             }
@@ -780,24 +792,20 @@ impl FreeEnergy {
     fn write_csv_body(&self, w: &mut impl std::io::Write) -> std::io::Result<()> {
         self.validate_state_for_io()?;
         writeln!(w, "# x y F rho")?;
-        let ny = self.f.nrows();
-        let nx = self.f.ncols();
-        for iy in 0..ny {
-            for ix in 0..nx {
+        let x = csv_centers(&self.x_centers);
+        let y = csv_centers(&self.y_centers);
+        for (iy, cy) in y.iter().enumerate() {
+            for (ix, cx) in x.iter().enumerate() {
                 match self.f[(iy, ix)] {
                     Some(fv) => writeln!(
                         w,
-                        "{:.8} {:.8} {:.8} {:.8e}",
-                        self.x_centers[ix],
-                        self.y_centers[iy],
+                        "{cx} {cy} {:.8} {:.8e}",
                         plus_zero(fv),
                         self.rho[(iy, ix)]
                     )?,
                     None => writeln!(
                         w,
-                        "{:.8} {:.8} nan {:.8e}",
-                        self.x_centers[ix],
-                        self.y_centers[iy],
+                        "{cx} {cy} nan {:.8e}",
                         self.rho[(iy, ix)]
                     )?,
                 }
@@ -968,6 +976,17 @@ fn validate_fes_kt(kt: f64) -> Result<()> {
         return Err(LandfoldError::Msg("fes kT must be finite and > 0".into()));
     }
     Ok(())
+}
+
+// Preserve the eight-place CSV representation unless it merges grid cells.
+fn csv_centers(centers: &Array1<f64>) -> Vec<String> {
+    let labels: Vec<_> = centers.iter().map(|x| format!("{x:.8}")).collect();
+    if labels.windows(2).any(|p| {
+        p[0] == p[1] || (p[0] == "-0.00000000" && p[1] == "0.00000000")
+    }) {
+        return centers.iter().map(|x| format!("{x:e}")).collect();
+    }
+    labels
 }
 
 fn uniform_edges(edges: &Array1<f64>) -> bool {
@@ -1334,6 +1353,26 @@ mod tests {
         assert!(h.add_points(points.view(), None).is_err());
         assert_eq!(h.counts, array![[0.0, 0.0], [0.0, 2.0]]);
         assert_eq!(h.samples, 2.0);
+    }
+
+    #[test]
+    fn isolated_low_density_bin_keeps_a_finite_energy() {
+        let mut h = Histogram2d::new(0.0, 2e-100, 2, 0.0, 1.0, 1).unwrap();
+        h.add(0.5e-100, 0.5, 1e100).unwrap();
+        h.add(1.5e-100, 0.5, 1e-250).unwrap();
+        let fes = FreeEnergy::from_histogram(&h, 1.0).unwrap();
+        let expected = 350.0 * 10.0_f64.ln();
+        assert!((fes.f[(0, 1)].unwrap() - expected).abs() < 1e-12);
+        assert!(FreeEnergy::from_histogram(&h, f64::MAX).is_err());
+        let mut csv = Vec::new();
+        fes.write_csv(&mut csv).unwrap();
+        let body = String::from_utf8(csv).unwrap();
+        let x: Vec<f64> = body
+            .lines()
+            .filter(|s| !s.is_empty() && !s.starts_with('#'))
+            .map(|s| s.split_whitespace().next().unwrap().parse().unwrap())
+            .collect();
+        assert_eq!(x, fes.x_centers.to_vec());
     }
 
     #[test]
