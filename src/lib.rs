@@ -61,7 +61,10 @@ pub mod transfer;
 
 pub use anneal::AnnealOpts;
 pub use array::to_dlpack;
-pub use artifact::{EMBEDDING_SCHEMA, FES_SCHEMA, PROJECTION_SCHEMA};
+pub use artifact::{
+    EMBEDDING_SCHEMA, FES_CSV_KT_HEADER, FES_CSV_PROVENANCE_HEADER, FES_CSV_SCHEMA_HEADER,
+    FES_SCHEMA, PROJECTION_SCHEMA,
+};
 pub use axis::{AxisModel, axis_embed, axis_fit, axis_project, double_well};
 pub use bands::{BandOpts, BandReport, bands_embed};
 pub use chi_obj::{ChiObjective, UNBOUNDED as CHI_UNBOUNDED};
@@ -78,8 +81,8 @@ pub use hdf5::read_hdf5_batch;
 #[cfg(feature = "highs")]
 pub use highs_slp::HighsOpts;
 pub use hist::{
-    FreeEnergy, Histogram1d, Histogram2d, coordination_histogram, coordination_numbers,
-    fes_from_points, joint_pairwise_hist,
+    FesCsvMetadata, FreeEnergy, Histogram1d, Histogram2d, coordination_histogram,
+    coordination_numbers, fes_from_points, joint_pairwise_hist, parse_fes_csv_header,
 };
 pub use io::{PointSet, read_points, read_points_path, write_plumed, write_points};
 pub use iter::{Embedding, IterOpts, Solver, embed, embed_points, embed_sigma_schedule};

@@ -400,6 +400,9 @@ enum Cmd {
         /// Keep the largest connected body above this fraction of rho_max
         #[arg(long = "floor", default_value_t = 0.0)]
         floor: f64,
+        /// Optional JSON file containing a `landfold.provenance.v1` record to embed in CSV comment headers
+        #[arg(long = "provenance-json")]
+        provenance_json: Option<PathBuf>,
     },
     /// MAP IMQ-GP of the basin coordinate ξ on a landfold plane
     Field {
@@ -1298,6 +1301,7 @@ fn main() -> landfold::Result<()> {
             blur,
             fmax,
             floor,
+            provenance_json,
         } => {
             let set = if let Some(p) = input {
                 read_points(std::io::BufReader::new(std::fs::File::open(p)?), 2, false)?
@@ -1324,10 +1328,35 @@ fn main() -> landfold::Result<()> {
             if floor > 0.0 {
                 fes.connected_body(floor)?;
             }
-            if let Some(p) = csv {
-                fes.write_csv(&mut std::fs::File::create(p)?)?;
+            let provenance = if let Some(prov_path) = provenance_json {
+                let raw = std::fs::read_to_string(&prov_path)?;
+                let value: serde_json::Value = serde_json::from_str(&raw).map_err(|e| {
+                    landfold::LandfoldError::Parse(format!(
+                        "invalid JSON in --provenance-json {}: {e}",
+                        prov_path.display()
+                    ))
+                })?;
+                let prov = landfold::Provenance::from_json(&value).map_err(|msg| {
+                    landfold::LandfoldError::Parse(format!("invalid provenance: {msg}"))
+                })?;
+                Some(prov)
             } else {
-                fes.write_csv(&mut io::stdout().lock())?;
+                None
+            };
+            if let Some(p) = csv {
+                let mut f = std::fs::File::create(p)?;
+                if let Some(ref prov) = provenance {
+                    fes.write_csv_with_provenance(&mut f, Some(kt), Some(prov))?;
+                } else {
+                    fes.write_csv(&mut f)?;
+                }
+            } else {
+                let mut out = io::stdout().lock();
+                if let Some(ref prov) = provenance {
+                    fes.write_csv_with_provenance(&mut out, Some(kt), Some(prov))?;
+                } else {
+                    fes.write_csv(&mut out)?;
+                }
             }
             if let Some(p) = svg {
                 fes.write_svg_scaled(&mut std::fs::File::create(p)?, 800, 640, fmax)?;
