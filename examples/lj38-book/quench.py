@@ -75,16 +75,45 @@ def minima(count, seed):
     raise RuntimeError(f"only {len(results)} distinct structures in {10 * count} trials")
 
 
+def inspect_minima(rows):
+    """Check all internal curvatures by central differences of the analytic gradient."""
+    roots = []
+    step = 2e-6
+    for row in rows:
+        x = row[1:]
+        hessian = np.stack([
+            (energy_gradient(x + dx)[1] - energy_gradient(x - dx)[1]) / (2 * step)
+            for dx in np.eye(len(x)) * step
+        ])
+        if not np.allclose(hessian, hessian.T, rtol=0, atol=5e-6):
+            raise ArithmeticError("the gradient Jacobian is not symmetric")
+        roots.append(np.linalg.eigvalsh((hessian + hessian.T) / 2))
+    eig = np.asarray(roots)
+    rigid = abs(eig[:, :6]).max()
+    internal = eig[:, 6].min()
+    if not (rigid < 1e-4 and internal > 1e-4):
+        raise ArithmeticError("expected six rigid modes and 108 positive curvatures per cluster")
+    print(f"Largest rigid-mode magnitude {rigid:.3g}, smallest internal curvature {internal:.6f}")
+    return eig
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True, help="energy and 114 coordinates per row")
     parser.add_argument("--count", type=int, default=64)
     parser.add_argument("--seed", type=int, default=27)
+    parser.add_argument("--curvatures", type=Path, help="check the minima and write their Hessian spectra")
     args = parser.parse_args()
     if args.count < 3:
         parser.error("the maps need three or more distinct structures")
     rows = minima(args.count, args.seed)
     args.out.parent.mkdir(parents=True, exist_ok=True)
+    if args.curvatures is not None:
+        if args.curvatures.resolve() == args.out.resolve():
+            parser.error("use separate paths for the Hessian spectra and structures")
+        eig = inspect_minima(rows)
+        args.curvatures.parent.mkdir(parents=True, exist_ok=True)
+        np.savetxt(args.curvatures, eig, fmt="%.12e")
     np.savetxt(args.out, rows, fmt="%.12e")
     print(f"{len(rows)} minima, reference gap {rows[1, 0] - rows[0, 0]:.6f}")
 

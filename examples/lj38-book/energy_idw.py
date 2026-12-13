@@ -209,6 +209,7 @@ def paint(xy, energy, path, title, *, method, gm=None, ico=None, length=None):
     fig.savefig(path, dpi=210)
     if path.suffix.lower() == ".png":
         fig.savefig(path.with_suffix(".pdf"), dpi=240)
+        fig.savefig(path.with_name(path.stem + "-web.png"), dpi=105)
     plt.close(fig)
     print(f"{method}   {path.name}   {field.size} finite cells   minimum {energy[gm]:.8f}")
 
