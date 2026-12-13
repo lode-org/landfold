@@ -1,6 +1,6 @@
 //! Weighted Gaussian partition of centered descriptor rows.
 //!
-//! Near-duplicate rows collapse to prototypes. A Gaussian mean shift then
+//! Near-duplicate rows collapse to prototypes ([`collapse_prototypes`]). A Gaussian mean shift then
 //! runs at a caller-supplied fraction of the cloud radius, and each input
 //! row receives the label of its prototype.
 
@@ -15,6 +15,53 @@ const MEAN_SHIFT_ITERS: usize = 120;
 const MEAN_SHIFT_TOLERANCE: f64 = 1.0e-6;
 const MEAN_SHIFT_MERGE_FACTOR: f64 = 0.5;
 const MEAN_SHIFT_KERNEL_CUTOFF: f64 = 32.0;
+
+/// Rows collapsed to prototypes by [`collapse_prototypes`].
+#[derive(Clone, Debug, PartialEq)]
+pub struct PrototypeCollapse {
+    /// One row per prototype: the first row of its group in sweep order.
+    pub prototypes: Vec<Vec<f64>>,
+    /// Summed weight of the rows of each prototype.
+    pub weights: Vec<f64>,
+    /// Number of input rows of each prototype.
+    pub counts: Vec<usize>,
+    /// Prototype of each input row.
+    pub row_to_prototype: Vec<usize>,
+}
+
+/// Collapse rows that lie within an absolute distance of a prototype.
+///
+/// Rows are swept in lexicographic order of all columns, so a permutation
+/// of the input keeps the same groups. A row joins the first prototype
+/// within `tolerance` of it, else it starts a new prototype. The rows are
+/// used as given: nothing is centered and `tolerance` is a distance, not a
+/// fraction. `weights` defaults to one per row. This is the collapse
+/// [`gaussian_prototype_partition`] runs before its mean shift.
+pub fn collapse_prototypes(
+    points: ArrayView2<f64>,
+    weights: Option<&[f64]>,
+    tolerance: f64,
+) -> Result<PrototypeCollapse> {
+    let n = points.nrows();
+    if n == 0 {
+        return Err(LandfoldError::Empty);
+    }
+    if points.ncols() == 0 {
+        return Err(LandfoldError::Shape(
+            "prototype rows must have at least one feature",
+        ));
+    }
+    if points.iter().any(|value| !value.is_finite()) {
+        return Err(LandfoldError::Msg("prototype rows must be finite".into()));
+    }
+    if !tolerance.is_finite() || tolerance < 0.0 {
+        return Err(LandfoldError::Msg(
+            "prototype tolerance must be finite and nonnegative".into(),
+        ));
+    }
+    let weights = row_weights(weights, n)?;
+    Ok(collapse_rows(points, &weights, tolerance))
+}
 
 /// Partition centered descriptor rows.
 ///
@@ -54,25 +101,7 @@ pub fn gaussian_prototype_partition(
             "prototype bandwidth fraction must be finite and nonnegative".into(),
         ));
     }
-    let weights = match weights {
-        Some(values) if values.len() == n => {
-            if values
-                .iter()
-                .any(|value| !value.is_finite() || *value < 0.0)
-            {
-                return Err(LandfoldError::Msg(
-                    "prototype weights must be finite and nonnegative".into(),
-                ));
-            }
-            values.to_vec()
-        }
-        Some(_) => {
-            return Err(LandfoldError::Shape(
-                "prototype weights must have one value per row",
-            ));
-        }
-        None => vec![1.0; n],
-    };
+    let weights = row_weights(weights, n)?;
 
     let mut centered = Array2::zeros((n, width));
     for axis in 0..width {
@@ -92,8 +121,12 @@ pub fn gaussian_prototype_partition(
         return Ok(vec![0; n]);
     }
 
-    let (prototypes, prototype_weights, row_to_prototype) =
-        collapse_prototypes(&centered, &weights, dedup_fraction * scale);
+    let PrototypeCollapse {
+        prototypes,
+        weights: prototype_weights,
+        row_to_prototype,
+        ..
+    } = collapse_rows(centered.view(), &weights, dedup_fraction * scale);
     let bandwidth = bandwidth_fraction * scale;
     if bandwidth == 0.0 {
         return Ok(row_to_prototype);
@@ -199,6 +232,26 @@ fn score_is_higher(scores: Option<&[f64]>, member: usize, best: usize) -> bool {
     scores.is_some_and(|scores| scores[member] > scores[best])
 }
 
+fn row_weights(weights: Option<&[f64]>, rows: usize) -> Result<Vec<f64>> {
+    match weights {
+        Some(values) if values.len() == rows => {
+            if values
+                .iter()
+                .any(|value| !value.is_finite() || *value < 0.0)
+            {
+                return Err(LandfoldError::Msg(
+                    "prototype weights must be finite and nonnegative".into(),
+                ));
+            }
+            Ok(values.to_vec())
+        }
+        Some(_) => Err(LandfoldError::Shape(
+            "prototype weights must have one value per row",
+        )),
+        None => Ok(vec![1.0; rows]),
+    }
+}
+
 fn squared(left: ArrayView1<f64>, right: &[f64]) -> f64 {
     left.iter()
         .zip(right)
@@ -213,7 +266,7 @@ fn euclidean(point: ArrayView1<f64>, centroid: &[f64]) -> f64 {
     crate::metric::stable_euclid(point.iter(), centroid.iter())
 }
 
-fn row_lexicographic(points: &Array2<f64>, left: usize, right: usize) -> std::cmp::Ordering {
+fn row_lexicographic(points: &ArrayView2<f64>, left: usize, right: usize) -> std::cmp::Ordering {
     for axis in 0..points.ncols() {
         let order = points[(left, axis)].total_cmp(&points[(right, axis)]);
         if order != std::cmp::Ordering::Equal {
@@ -223,17 +276,14 @@ fn row_lexicographic(points: &Array2<f64>, left: usize, right: usize) -> std::cm
     std::cmp::Ordering::Equal
 }
 
-fn collapse_prototypes(
-    points: &Array2<f64>,
-    weights: &[f64],
-    tolerance: f64,
-) -> (Vec<Vec<f64>>, Vec<f64>, Vec<usize>) {
+fn collapse_rows(points: ArrayView2<f64>, weights: &[f64], tolerance: f64) -> PrototypeCollapse {
     let n = points.nrows();
     let mut order: Vec<usize> = (0..n).collect();
-    order.sort_by(|&left, &right| row_lexicographic(points, left, right));
+    order.sort_by(|&left, &right| row_lexicographic(&points, left, right));
     let tolerance_sq = tolerance * tolerance;
     let mut prototypes: Vec<Vec<f64>> = Vec::new();
     let mut prototype_weights = Vec::new();
+    let mut counts = Vec::new();
     let mut row_to_prototype = vec![0usize; n];
     let mut window_start = 0usize;
     for row in order {
@@ -250,15 +300,22 @@ fn collapse_prototypes(
         }
         if let Some(prototype) = matched {
             prototype_weights[prototype] += weights[row];
+            counts[prototype] += 1;
             row_to_prototype[row] = prototype;
         } else {
             let prototype = prototypes.len();
             prototypes.push(points.row(row).to_vec());
             prototype_weights.push(weights[row]);
+            counts.push(1);
             row_to_prototype[row] = prototype;
         }
     }
-    (prototypes, prototype_weights, row_to_prototype)
+    PrototypeCollapse {
+        prototypes,
+        weights: prototype_weights,
+        counts,
+        row_to_prototype,
+    }
 }
 
 fn weighted_gaussian_shift(
@@ -417,6 +474,57 @@ mod tests {
         );
         let empty = Array2::<f64>::zeros((0, 2));
         assert!(gaussian_prototype_partition(empty.view(), None, 0.0, 0.1).is_err());
+    }
+
+    #[test]
+    fn collapse_keeps_absolute_distances_and_counts_rows() {
+        let points = array![[5.0, 0.0], [5.0 + 1.0e-7, 0.0], [9.0, 0.0], [5.0, 0.0]];
+        let collapse = collapse_prototypes(points.view(), None, 1.0e-6).unwrap();
+        assert_eq!(collapse.prototypes, vec![vec![5.0, 0.0], vec![9.0, 0.0]]);
+        assert_eq!(collapse.counts, vec![3, 1]);
+        assert_eq!(collapse.weights, vec![3.0, 1.0]);
+        assert_eq!(collapse.row_to_prototype, vec![0, 0, 1, 0]);
+
+        let weighted =
+            collapse_prototypes(points.view(), Some(&[0.5, 1.0, 2.0, 0.25]), 1.0e-6).unwrap();
+        assert_eq!(weighted.weights, vec![1.75, 2.0]);
+        assert_eq!(weighted.counts, vec![3, 1]);
+
+        let distinct = collapse_prototypes(points.view(), None, 0.0).unwrap();
+        assert_eq!(distinct.counts, vec![2, 1, 1]);
+        assert_eq!(distinct.row_to_prototype, vec![0, 1, 2, 0]);
+    }
+
+    #[test]
+    fn collapse_matches_the_partition_without_a_shift() {
+        let points = array![[0.0, 1.5], [0.0, 0.0], [0.0, 0.6], [2.0, 2.0], [2.1, 2.0]];
+        let mean: Vec<f64> = (0..2)
+            .map(|axis| points.column(axis).sum() / points.nrows() as f64)
+            .collect();
+        let centered =
+            Array2::from_shape_fn(points.dim(), |(row, axis)| points[(row, axis)] - mean[axis]);
+        let scale = centered
+            .rows()
+            .into_iter()
+            .map(|row| row.iter().map(|value| value * value).sum::<f64>().sqrt())
+            .fold(0.0, f64::max);
+        let labels = gaussian_prototype_partition(points.view(), None, 0.4, 0.0).unwrap();
+        let collapse = collapse_prototypes(centered.view(), None, 0.4 * scale).unwrap();
+        assert_eq!(labels, collapse.row_to_prototype);
+    }
+
+    #[test]
+    fn collapse_rejects_empty_rows_and_bad_tolerances() {
+        let empty = Array2::<f64>::zeros((0, 2));
+        assert!(collapse_prototypes(empty.view(), None, 0.1).is_err());
+        let featureless = Array2::<f64>::zeros((2, 0));
+        assert!(collapse_prototypes(featureless.view(), None, 0.1).is_err());
+        let points = array![[0.0], [1.0]];
+        assert!(collapse_prototypes(points.view(), None, -0.1).is_err());
+        assert!(collapse_prototypes(points.view(), None, f64::NAN).is_err());
+        assert!(collapse_prototypes(points.view(), Some(&[1.0]), 0.1).is_err());
+        let infinite = array![[0.0], [f64::INFINITY]];
+        assert!(collapse_prototypes(infinite.view(), None, 0.1).is_err());
     }
 
     #[test]
