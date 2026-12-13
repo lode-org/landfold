@@ -9,6 +9,7 @@ Lennard-Jones potential. For a trajectory, include the sampling protocol.
 .. ookcite-cite::
    :cff: CITATION.cff
    :collection: landfold
+
 #+end_export
 
 * Find the method
@@ -25,4 +26,5 @@ your calculation and export them, or [[https://ookcite.turtletech.us/shared/DWWF
 
 .. ookcite-bib:: landfold
    :collapsed: true
+
 #+end_export

@@ -11,6 +11,7 @@ diamond across the maps. The gap stays at 0.67605 ε.
    :target: https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/894492e808e1a9bd4c1cbef15db7fb6f675a0a17/landfold/minima/pair_energy_gp.pdf
 
    The star marks the lowest sampled energy. The diamond locates the icosahedral reference. Both shapes identify the same structures on the ranked energy curve.
+
 #+end_export
 
 [[https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/894492e808e1a9bd4c1cbef15db7fb6f675a0a17/landfold/minima/pair_energy_gp.pdf][Gaussian process, PDF]] · [[https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/894492e808e1a9bd4c1cbef15db7fb6f675a0a17/landfold/minima/pair_energy_idw.pdf][Inverse distance weighting, PDF]]
@@ -56,6 +57,7 @@ NLAND=20 KIND=soap METHOD=both bash examples/lj38-book/run.sh
    :target: https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/894492e808e1a9bd4c1cbef15db7fb6f675a0a17/landfold/minima/soap_energy_gp.pdf
 
    The 24 radial and angular bins replace the 703 sorted distances. A prediction below the lowest sample in the colour key is an extrapolation, not a discovery of a lower minimum.
+
 #+end_export
 
 [[https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/894492e808e1a9bd4c1cbef15db7fb6f675a0a17/landfold/minima/soap_energy_gp.pdf][Gaussian process, PDF]] · [[https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/894492e808e1a9bd4c1cbef15db7fb6f675a0a17/landfold/minima/soap_energy_idw.pdf][Inverse distance weighting, PDF]]
@@ -84,6 +86,7 @@ both LJ38 references. The placement takes inspiration from
    :target: https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/894492e808e1a9bd4c1cbef15db7fb6f675a0a17/landfold/minima/sheap_gp.pdf
 
    Energies enter this layout directly. Their separation here cannot establish the existence of two funnels independently.
+
 #+end_export
 
 [[https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/894492e808e1a9bd4c1cbef15db7fb6f675a0a17/landfold/minima/sheap_gp.pdf][Gaussian process, PDF]] · [[https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/894492e808e1a9bd4c1cbef15db7fb6f675a0a17/landfold/minima/sheap_idw.pdf][Inverse distance weighting, PDF]]
