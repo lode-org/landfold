@@ -1,11 +1,13 @@
 """Sphinx configuration for the landfold Org-mode manual."""
+import tomllib
 from pathlib import Path
 
 project = "landfold"
 copyright = "2026--present, landfold developers"
 author = "Rohit Goswami"
-version = "0.1.0"
-release = "0.1.0"
+with (Path(__file__).resolve().parents[1] / "Cargo.toml").open("rb") as project_file:
+    version = tomllib.load(project_file)["package"]["version"]
+release = version
 
 extensions = [
     "sphinx.ext.mathjax",

@@ -55,14 +55,13 @@ high-dimensional molecular data (Ceriotti, Tribello, Parrinello,
 
 * Installation and optional features
 
-- *Rust library and CLI*: =cargo build --release= (optional Cargo
-  features: =parallel=, =python=, =plot=, =highs=, =readcon=,
-  =readcon-chemfiles=, =hdf5=).
-- *Python bindings*: =pip install landfold= (Python >= 3.10,
-  =numpy>=2.0,<3=). Optional =--features python= uses pyo3/numpy 0.29
-  (shared major with =dlpk= 0.4.1).
-- *Chemparseplot bridge*: =pip install 'landfold[chemparseplot]'=
-  (=chemparseplot[neb]>=1.15,<2=).
+From a checkout, build the executable with ~cargo build --locked --release~.
+Cargo features include =parallel=, =python=, =plot=, =highs=, =readcon=,
+=readcon-chemfiles= and =hdf5=.
+
+For Python, [[file:getting-started.org][build the wheel with uv and maturin]]. It requires Python 3.10
+or newer and NumPy 2. Add the =chemparseplot= extra to the wheel
+to read an HDF5 band with the Python bridge.
 
 See [[file:getting-started.org][Getting started]] for build and CLI
 workflows, and [[file:spec.org][landfold specification]] for transfers,
@@ -71,7 +70,7 @@ stress definitions, solvers, and the C++ oracle parity contract.
 * Ecosystem
 
 - [[https://eindir.rgoswami.me][eindir]] --- typed ND objective and sampling primitives
-- [[https://readcon.rgoswami.me][readcon]] --- CON/CONVEL trajectory ingestion (=readcon-core= v0.26.0)
+- [[https://readcon.rgoswami.me][readcon]] --- CON and CONVEL trajectory ingestion
 - [[https://chemparseplot.rgoswami.me][chemparseplot]] --- energy and FES representation plotting
 - [[https://rgpycrumbs.rgoswami.me][rgpycrumbs]] --- chemical physics CLI visualization helpers
 
