@@ -59,4 +59,5 @@ for f in lj38_fcc.xyz lj38_ico.xyz lj38.17.xyz lj38.19.xyz lj38.xyz; do
 done
 
 uv run --script "$ROOT/compose_fes.py"
+uv run --script "$ROOT/compose_committor.py"
 echo "wrote $ROOT/out"
