@@ -20,6 +20,9 @@ map and colour it by the measured probability of reaching B first.
 #+end_export
 
 [[file:getting-started.org][Reproduce the map]] and [[file:spec.org][compare it with occupancy]].
+The [[https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/53c532e8f45026c34e64726e61543df2b560d45c/atlas/molecular-landscapes.mp4#t=7.5,22.5][LJ38 sequence]] starts with the two packings on the same length
+scale. The following projection shows the individual committors.
+
 Data adapted from M. Ceriotti, [[https://www.epfl.ch/labs/cosmo/index-html/teaching/page-110059-en-html/][EPFL COSMO exercise 5]] (2019).
 The maps, coordination histograms and rendered structures are available
 under [[https://creativecommons.org/licenses/by-sa/4.0/][CC BY-SA 4.0]].

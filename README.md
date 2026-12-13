@@ -10,6 +10,10 @@ Blue cells favour A. The numbered structures are independent projections.
 The [companion density map](https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/4740b4a3921758074a13d8523db37c617e340133/landfold/lj38_fes-web.png) shows how
 the sample density varies across the occupied cells.
 
+[Watch the two packings and the projection in motion](https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/53c532e8f45026c34e64726e61543df2b560d45c/atlas/molecular-landscapes.mp4#t=7.5,22.5)
+or [download the plates](https://huggingface.co/datasets/HaoZeke/plot-docs/tree/53c532e8f45026c34e64726e61543df2b560d45c/atlas).
+The film compares both structures on the same length scale.
+
 ## Reproduce this figure
 
 With Rust and [uv](https://docs.astral.sh/uv/) installed, run these commands
