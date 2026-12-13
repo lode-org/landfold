@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""n4..n13 of the fcc and ico xyz (course coordination counts)."""
+"""n4..n13 of four reference structures (course coordination counts)."""
 
 from __future__ import annotations
 
@@ -21,8 +21,8 @@ def load_xyz(path: Path) -> np.ndarray:
 
 
 def switching(d: np.ndarray, r0: float = 1.5, r1: float = 1.25) -> np.ndarray:
-    out = np.zeros_like(d)
-    out[d < r1] = 1.0
+    out = np.zeros_like(d, dtype=float)
+    out[d <= r1] = 1.0
     mid = (d > r1) & (d < r0)
     y = (d[mid] - r1) / (r0 - r1)
     out[mid] = (y - 1.0) ** 2 * (2.0 * y + 1.0)
@@ -43,14 +43,14 @@ def nc_vector(pos: np.ndarray, sig: float = 0.5) -> np.ndarray:
 
 
 def main() -> None:
-    fcc = nc_vector(load_xyz(ROOT / "lj38_fcc.xyz"))
-    ico = nc_vector(load_xyz(ROOT / "lj38_ico.xyz"))
-    out = ROOT / "out" / "lj38_refs.cv"
-    out.parent.mkdir(parents=True, exist_ok=True)
-    np.savetxt(out, np.vstack([fcc, ico]), fmt="%.8e")
-    print("fcc", fcc)
-    print("ico", ico)
-    print("wrote", out)
+    names = ("lj38_fcc.xyz", "lj38_ico.xyz", "lj38.17.xyz", "lj38.19.xyz")
+    refs = np.vstack([nc_vector(load_xyz(ROOT / name)) for name in names])
+    out = ROOT / "out"
+    out.mkdir(parents=True, exist_ok=True)
+    np.savetxt(out / "lj38_refs.cv", refs[:2], fmt="%.8e")
+    np.savetxt(out / "allrefs.cv", refs, fmt="%.8e")
+    for name, vec in zip(names, refs, strict=True):
+        print(name, vec)
 
 
 if __name__ == "__main__":
