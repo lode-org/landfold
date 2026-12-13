@@ -22,6 +22,8 @@ copybutton_prompt_text = r"\$ |>>> |\.\.\. "
 copybutton_prompt_is_regexp = True
 
 html_theme = "shibuya"
+html_static_path = ["_static"]
+html_css_files = ["figures.css"]
 html_baseurl = "https://landfold.rgoswami.me/"
 html_extra_path = ["robots.txt", "llms.txt"]
 html_show_sourcelink = False
