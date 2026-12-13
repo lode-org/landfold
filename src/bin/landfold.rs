@@ -123,7 +123,7 @@ enum Cmd {
         /// Box bounds `lo,hi` for `--highs`
         #[arg(long = "box")]
         box_bounds: Option<String>,
-        /// Per-site trust radius for `--highs` (default 0.5)
+        /// Initial per-coordinate radius for `--highs` (default is the larger of 0.5 and one fifth of the coordinate span)
         #[arg(long = "trust")]
         trust: Option<f64>,
         /// PHATE (Moon et al., Nat. Biotechnol. 2019) instead of χ
