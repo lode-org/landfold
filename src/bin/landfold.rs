@@ -403,6 +403,9 @@ enum Cmd {
         /// Keep the largest connected body above this fraction of rho_max
         #[arg(long = "floor", default_value_t = 0.0)]
         floor: f64,
+        /// Emit versioned schema and actual kT comments for stdout or `--csv`
+        #[arg(long = "csv-metadata")]
+        csv_metadata: bool,
         /// Optional JSON file containing a `landfold.provenance.v1` record to embed in CSV comment headers
         #[arg(long = "provenance-json")]
         provenance_json: Option<PathBuf>,
@@ -1306,6 +1309,7 @@ fn main() -> landfold::Result<()> {
             blur,
             fmax,
             floor,
+            csv_metadata,
             provenance_json,
         } => {
             let set = if let Some(p) = input {
@@ -1349,16 +1353,18 @@ fn main() -> landfold::Result<()> {
                 None
             };
             if let Some(p) = csv {
-                let mut f = std::fs::File::create(p)?;
-                if let Some(ref prov) = provenance {
-                    fes.write_csv_with_provenance(&mut f, Some(kt), Some(prov))?;
+                if provenance.is_some() || csv_metadata {
+                    let mut body = Vec::new();
+                    fes.write_csv_with_provenance(&mut body, Some(kt), provenance.as_ref())?;
+                    std::fs::write(p, body)?;
                 } else {
+                    let mut f = std::fs::File::create(p)?;
                     fes.write_csv(&mut f)?;
                 }
             } else {
                 let mut out = io::stdout().lock();
-                if let Some(ref prov) = provenance {
-                    fes.write_csv_with_provenance(&mut out, Some(kt), Some(prov))?;
+                if provenance.is_some() || csv_metadata {
+                    fes.write_csv_with_provenance(&mut out, Some(kt), provenance.as_ref())?;
                 } else {
                     fes.write_csv(&mut out)?;
                 }

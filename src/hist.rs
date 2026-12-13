@@ -24,6 +24,7 @@ pub struct FesCsvMetadata {
 }
 
 /// Parse and validate versioned `# landfold-*` comment headers from an FES CSV string.
+/// A second copy of a recognized schema, kT, or provenance header is rejected.
 pub fn parse_fes_csv_header(text: &str) -> std::result::Result<FesCsvMetadata, String> {
     let mut schema = None;
     let mut kt = None;
@@ -38,6 +39,9 @@ pub fn parse_fes_csv_header(text: &str) -> std::result::Result<FesCsvMetadata, S
             break;
         }
         if let Some(rest) = line.strip_prefix(FES_CSV_SCHEMA_HEADER.trim_end()) {
+            if schema.is_some() {
+                return Err("duplicate # landfold-schema header".into());
+            }
             let value = rest.trim();
             if value != FES_SCHEMA {
                 return Err(format!(
@@ -46,6 +50,9 @@ pub fn parse_fes_csv_header(text: &str) -> std::result::Result<FesCsvMetadata, S
             }
             schema = Some(value.to_owned());
         } else if let Some(rest) = line.strip_prefix(FES_CSV_KT_HEADER.trim_end()) {
+            if kt.is_some() {
+                return Err("duplicate # landfold-kt header".into());
+            }
             let value: f64 = rest
                 .trim()
                 .parse()
@@ -57,6 +64,9 @@ pub fn parse_fes_csv_header(text: &str) -> std::result::Result<FesCsvMetadata, S
             }
             kt = Some(value);
         } else if let Some(rest) = line.strip_prefix(FES_CSV_PROVENANCE_HEADER.trim_end()) {
+            if provenance.is_some() {
+                return Err("duplicate # landfold-provenance header".into());
+            }
             let json: serde_json::Value = serde_json::from_str(rest.trim())
                 .map_err(|e| format!("malformed JSON in # landfold-provenance header: {e}"))?;
             provenance = Some(Provenance::from_json(&json)?);
@@ -723,6 +733,7 @@ impl FreeEnergy {
 
     /// Write the FES CSV preceded by versioned `# landfold-schema`, optional
     /// `# landfold-kt`, and optional `# landfold-provenance` comment headers.
+    /// `kt` and `provenance` are validated before any byte is written.
     /// The numeric grid columns (`# x y F rho` and rows) are unchanged.
     pub fn write_csv_with_provenance(
         &self,
@@ -731,7 +742,6 @@ impl FreeEnergy {
         provenance: Option<&Provenance>,
     ) -> std::io::Result<()> {
         self.validate_state_for_io()?;
-        writeln!(w, "{FES_CSV_SCHEMA_HEADER}{FES_SCHEMA}")?;
         if let Some(kt_val) = kt {
             if !kt_val.is_finite() || kt_val <= 0.0 {
                 return Err(std::io::Error::new(
@@ -739,15 +749,22 @@ impl FreeEnergy {
                     "kt must be finite and positive",
                 ));
             }
-            writeln!(w, "{FES_CSV_KT_HEADER}{kt_val}")?;
         }
-        if let Some(prov) = provenance {
+        let encoded_provenance = if let Some(prov) = provenance {
             prov.validate().map_err(|msg| {
                 std::io::Error::new(std::io::ErrorKind::InvalidInput, msg)
             })?;
-            let encoded = serde_json::to_string(&prov.to_json()).map_err(|e| {
+            Some(serde_json::to_string(&prov.to_json()).map_err(|e| {
                 std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string())
-            })?;
+            })?)
+        } else {
+            None
+        };
+        writeln!(w, "{FES_CSV_SCHEMA_HEADER}{FES_SCHEMA}")?;
+        if let Some(kt_val) = kt {
+            writeln!(w, "{FES_CSV_KT_HEADER}{kt_val}")?;
+        }
+        if let Some(encoded) = encoded_provenance {
             writeln!(w, "{FES_CSV_PROVENANCE_HEADER}{encoded}")?;
         }
         self.write_csv_body(w)
