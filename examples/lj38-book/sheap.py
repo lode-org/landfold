@@ -3,13 +3,7 @@
 # requires-python = ">=3.11"
 # dependencies = ["matplotlib>=3.8", "numpy>=1.26", "scipy>=1.11"]
 # ///
-"""SHEAP dual-funnel layout of a minima book, filled with energy IDW.
-
-Calls scripts/occ_book_sheap.py for the structure-kNN dual funnel and
-scripts/occ_book_sheap_idw.py for compact-support IDW of E-E_GM.
-MIN and ENERGY may be flags or environment variables. Paths stay in
---dest / $OUT; this example does not write into a home directory.
-"""
+"""Draw measured energies on a SHEAP-inspired, energy-guided layout."""
 
 from __future__ import annotations
 
@@ -18,19 +12,15 @@ import os
 import sys
 from pathlib import Path
 
-import matplotlib
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 import numpy as np
 from scipy.spatial.distance import pdist, squareform
 
+from energy_idw import add_method, reference_index, reference_match, render_maps
 from min_to_hist import load_book, sorted_pairs
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 import occ_book_sheap as sheap
-import occ_book_sheap_idw as sheap_idw
 
 
 def env_path(name: str) -> Path | None:
@@ -76,97 +66,13 @@ def bind(minfile: Path, energy: Path, dest: Path, fig: Path, natoms: int) -> Non
     sheap.DPAIR_CACHE = dest / "lj38_dpair.dist"
     sheap.KABSCH_CACHE = dest / "lj38_kabsch.dist"
     sheap.N_ATOMS = natoms
-    sheap_idw.BOOK = dest
-    sheap_idw.CAND = dest
-    sheap_idw.ENERGY = energy
-    sheap_idw.OUT = dest
-    sheap_idw.FIG = fig
-    sheap_idw.XY_CANDIDATES = (dest / "sheap.xy", dest / "asinh_sheap.xy")
 
 
 def resolve_ico(energy: np.ndarray) -> int | None:
-    ico = int(np.argmin(np.abs(energy - sheap_idw.ICO_E)))
-    if abs(float(energy[ico]) - sheap_idw.ICO_E) > 1e-3:
+    ico = int(np.argmin(np.abs(energy - sheap.ICO_E)))
+    if abs(float(energy[ico]) - sheap.ICO_E) > 1e-3:
         return None
     return ico
-
-
-def reference_match(frame: np.ndarray, name: str) -> bool:
-    """Compare pair distances without depending on atom order or orientation."""
-    source = ROOT / "examples" / "cosmo-lj38" / f"lj38_{name}.xyz"
-    reference = np.loadtxt(source, skiprows=2, usecols=(1, 2, 3))
-    return np.allclose(np.sort(pdist(frame)), np.sort(pdist(reference)), rtol=5e-4)
-
-
-def paint(xy: np.ndarray, energy: np.ndarray, fig_path: Path, title: str) -> None:
-    gm = int(np.argmin(energy))
-    ico = resolve_ico(energy)
-    z = energy - float(energy[gm])
-    vmax = float(z.max()) or 1.0
-    k = min(6, xy.shape[0])
-    gx, gy, field = sheap_idw.fill(xy, z, k=k)
-    fgm = sheap_idw.sample(gx, gy, field, xy[gm])
-    fico = (
-        sheap_idw.sample(gx, gy, field, xy[ico]) if ico is not None else float("nan")
-    )
-    print(f"SHEAP energy IDW F(GM)={fgm:.4f} F(ico)={fico:.4f}")
-
-    fig, ax = plt.subplots(figsize=(6.4, 5.4), facecolor="white")
-    mesh = ax.pcolormesh(
-        gx,
-        gy,
-        field,
-        cmap=sheap_idw.PES,
-        shading="auto",
-        vmin=0,
-        vmax=vmax,
-    )
-    ax.scatter(
-        xy[:, 0],
-        xy[:, 1],
-        c=z,
-        s=7,
-        cmap=sheap_idw.PES,
-        vmin=0,
-        vmax=vmax,
-        edgecolors="none",
-        alpha=0.55,
-        zorder=20,
-    )
-    ax.scatter(
-        xy[gm, 0],
-        xy[gm, 1],
-        s=170,
-        marker="*",
-        c="k",
-        edgecolors="white",
-        linewidths=0.7,
-        zorder=50,
-        label=rf"GM ${float(energy[gm]):.3f}$",
-    )
-    if ico is not None:
-        ax.scatter(
-            xy[ico, 0],
-            xy[ico, 1],
-            s=95,
-            marker="D",
-            c="k",
-            edgecolors="white",
-            linewidths=0.7,
-            zorder=50,
-            label=rf"ico ${float(energy[ico]):.3f}$",
-        )
-    ax.legend(loc="best", fontsize=8, frameon=True, fancybox=False)
-    ax.set_xlabel(r"SHEAP$_1$")
-    ax.set_ylabel(r"SHEAP$_2$")
-    ax.set_title(title)
-    ax.set_aspect("equal", adjustable="datalim")
-    fig.colorbar(mesh, ax=ax, label=r"$E-E_\mathrm{GM}$")
-    fig.tight_layout()
-    fig_path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(fig_path, dpi=180, facecolor="white")
-    plt.close(fig)
-    print("wrote", fig_path)
 
 
 def main() -> None:
@@ -202,10 +108,8 @@ def main() -> None:
         type=int,
         default=int(os.environ.get("NATOMS", "38")),
     )
-    ap.add_argument(
-        "--title",
-        default=r"SHEAP dual-funnel  energy IDW  $E-E_{\mathrm{GM}}$",
-    )
+    ap.add_argument("--title", default="An energy-guided layout")
+    add_method(ap)
     ap.add_argument(
         "--when-applicable", action="store_true",
         help="For a general pair map, add this layout only with both LJ38 references.",
@@ -221,7 +125,7 @@ def main() -> None:
     if dest is None:
         dest = args.out.parent if args.out is not None else Path.cwd()
     dest = dest.resolve()
-    fig_path = args.out if args.out is not None else dest / "sheap_idw.png"
+    fig_path = args.out if args.out is not None else dest / ("sheap_gp.png" if args.method == "gp" else "sheap_idw.png")
     fig_path = fig_path.resolve()
 
     energy, frames = load_book(minfile, args.n_atoms)
@@ -259,7 +163,6 @@ def main() -> None:
         xy_path = dest / "sheap.xy"
     else:
         xy_path = args.xy
-        sheap_idw.XY_CANDIDATES = (xy_path,)
     if not xy_path.is_file():
         raise SystemExit(f"missing {xy_path}")
 
@@ -272,7 +175,8 @@ def main() -> None:
         raise SystemExit(f"energy {energy.shape} vs xy {xy.shape}")
     if len(energy) < 2 or not np.isfinite(xy).all():
         ap.error("need at least two finite points for interpolation")
-    paint(xy, energy, fig_path, args.title)
+    ico = reference_index(frames) if args.n_atoms == 38 else None
+    render_maps(xy, energy, fig_path, args.title, method=args.method, ico=ico, length=args.length)
 
 
 if __name__ == "__main__":

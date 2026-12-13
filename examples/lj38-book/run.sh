@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Quenched minima book -> SOAP or sorted-pair HD -> landfold asinh -> energy IDW.
-# KIND=sheap is pair HD then the SHEAP dual-funnel energy IDW (no landfold).
+# Quenched minima book -> histograms or sorted pairs -> asinh embedding -> energies.
+# KIND=sheap is pair HD then an energy-guided layout.
 # KIND=pair also draws the dual-funnel map when both LJ38 references are present.
 # Requires a release landfold for soap/pair. Does not compile here.
 # Required env:
@@ -12,7 +12,8 @@
 #   OUT       working directory (default ./out)
 #   NATOMS    atoms per structure (default 38)
 #   NLAND     Gonzalez landmarks (default 200)
-#   WORKERS   SOAP fingerprint processes (default 1)
+#   WORKERS   fingerprint processes (default 1)
+#   METHOD    auto (IDW and a GP for up to 512 rows), idw, gp, or both
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 MIN="${MIN:?set MIN to the .min book (E + 3N per row)}"
@@ -21,6 +22,9 @@ OUT="${OUT:-$HERE/out}"
 NATOMS="${NATOMS:-38}"
 NLAND="${NLAND:-200}"
 WORKERS="${WORKERS:-1}"
+METHOD="${METHOD:-auto}"
+SUFFIX=idw
+if [[ "$METHOD" == "gp" ]]; then SUFFIX=gp; fi
 test -s "$MIN" || { echo "missing MIN=$MIN" >&2; exit 2; }
 case "$KIND" in
   soap|pair|sheap) ;;
@@ -44,7 +48,8 @@ run_sheap() {
     --min "$MIN"
     --energy "$energy"
     --dest "$OUT"
-    --out "$OUT/sheap_idw.png"
+    --method "$METHOD"
+    --out "$OUT/sheap_${SUFFIX}.png"
     --n-atoms "$NATOMS"
   )
   if [[ "$KIND" == "pair" ]]; then
@@ -54,7 +59,7 @@ run_sheap() {
     args+=(--pair-hist "$OUT/pair.hist")
   fi
   MIN="$MIN" ENERGY="$energy" NATOMS="$NATOMS" SHEAP_DEST="$OUT" SHEAP_OUT="$OUT" \
-    SHEAP_FIG="$OUT/sheap_idw.png" \
+    SHEAP_FIG="$OUT/sheap_${SUFFIX}.png" \
     uv run --script "$HERE/sheap.py" "${args[@]}"
 }
 
@@ -97,10 +102,15 @@ echo "# embed $(tr '\n' ' ' < "$OUT/${KIND}.embed.err")"
   < "$OUT/${KIND}.hist" > "$OUT/${KIND}.proj" 2> "$OUT/${KIND}.proj.err"
 echo "# project lines=$(awk 'NF && $1 !~ /^#/ {c++} END{print c+0}' "$OUT/${KIND}.proj")"
 
+title="Radial and angular histograms"
+if [[ "$KIND" == "pair" ]]; then title="Sorted pair distances"; fi
+extra=()
+if [[ "$NATOMS" == "38" ]]; then extra+=(--book "$MIN"); fi
 uv run --script "$HERE/energy_idw.py" \
+  --method "$METHOD" --title "$title" "${extra[@]}" \
   --xy "$OUT/${KIND}.proj" \
   --energy "${ENERGY:-$OUT/book.energy}" \
-  --out "$OUT/${KIND}_energy_idw.png"
+  --out "$OUT/${KIND}_energy_${SUFFIX}.png"
 
 if [[ "$KIND" == "pair" ]]; then
   run_sheap
