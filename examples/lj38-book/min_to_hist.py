@@ -1,87 +1,79 @@
-#!/usr/bin/env python3
-"""Read a .min book (E + 3N per row) and write SOAP or sorted-pair HD as .hist.
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=1.26", "scipy>=1.11", "matplotlib>=3.8"]
+# ///
+"""Write radial and angular histograms or sorted pair distances for a minima book.
 
-SOAP mean (n_r=16, n_a=8) is the 24-D engine in scripts/occ_book_soap.py.
-Sorted internuclear pairs are the 703-D LJ38 engine in scripts/occ_book_dpair.py.
-sigma is the median positive pairwise L2 of the fingerprint table, the
-scale used by landfold embed --fun-hd asinh,sigma.
+Each row holds one energy followed by the Cartesian coordinates of N atoms.
+The asinh transfer uses the median positive distance between fingerprints.
 """
 
 from __future__ import annotations
 
 import argparse
 import sys
+from concurrent.futures import ProcessPoolExecutor
+from functools import partial
 from pathlib import Path
 
 import numpy as np
+from scipy.spatial.distance import pdist, squareform
 
 ROOT = Path(__file__).resolve().parents[2]
-SCRIPTS = ROOT / "scripts"
-sys.path.insert(0, str(SCRIPTS))
+sys.path.insert(0, str(ROOT / "scripts"))
 
 
-def write_table(path: Path, arr: np.ndarray, comment: str | None = None) -> None:
+def write_table(path: Path, arr: np.ndarray, comment: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w") as fh:
-        if comment:
-            fh.write(f"# {comment}\n")
-        np.savetxt(fh, arr, fmt="%.8e")
+    np.savetxt(path, arr, fmt="%.12e", header=comment)
     print("wrote", path, arr.shape)
 
 
-def median_l2_sigma(fp: np.ndarray) -> float:
+def load_book(path: Path, n_atoms: int) -> tuple[np.ndarray, np.ndarray]:
+    data = np.loadtxt(path, ndmin=2)
+    width = 1 + 3 * n_atoms
+    if not data.size or data.shape[1] != width:
+        raise ValueError(f"{path}: expected energy and {n_atoms} Cartesian triples per row")
+    if not np.isfinite(data).all():
+        raise ValueError(f"{path}: energies and Cartesian coordinates must be finite")
+    return data[:, 0], data[:, 1:].reshape(-1, n_atoms, 3)
+
+
+def sorted_pairs(frames: np.ndarray) -> np.ndarray:
+    """One descending list of distinct atom-pair distances per row."""
+    return np.stack([np.sort(pdist(frame))[::-1] for frame in frames])
+
+
+def neighbor_table(frames, kind, n_r, n_a, workers):
     import occ_book_soap as soap
 
-    dist = soap.pairwise_l2(fp)
-    pos = dist[dist > 0]
-    sigma = float(np.median(pos)) if pos.size else 1.0
-    return max(sigma, 1e-9)
+    build = partial(soap.build_fps, kind=kind, n_r=n_r, n_a=n_a)
+    workers = min(workers, len(frames))
+    if workers == 1:
+        return build(frames)
+    # Pass the selected rows explicitly. A worker needs no paths or cached arrays.
+    with ProcessPoolExecutor(max_workers=workers) as pool:
+        return np.vstack(list(pool.map(build, np.array_split(frames, workers))))
 
 
-def farthest_on_d(dist: np.ndarray, nland: int, must) -> np.ndarray:
-    n = dist.shape[0]
-    chosen = []
-    seen = set()
-    for i in must:
-        i = int(i)
-        if 0 <= i < n and i not in seen:
-            chosen.append(i)
-            seen.add(i)
-    dmin = np.full(n, np.inf)
+def farthest_on_d(dist: np.ndarray, nland: int, must: list[int]) -> np.ndarray:
+    """Keep distinct pins in caller order and break distance ties by row number."""
+    chosen = list(dict.fromkeys(must))
+    if any(i < 0 or i >= len(dist) for i in chosen):
+        raise ValueError("landmark pin outside the book")
+    if len(chosen) > nland:
+        raise ValueError("more pinned rows than requested landmarks")
+    nearest = np.full(len(dist), np.inf)
     for i in chosen:
-        dmin = np.minimum(dmin, dist[i])
-    nland = min(max(nland, len(chosen)), n)
-    while len(chosen) < nland:
-        j = int(np.argmax(dmin))
-        if j in seen:
-            dmin[j] = -1.0
-            continue
-        chosen.append(j)
-        seen.add(j)
-        dmin = np.minimum(dmin, dist[j])
+        np.minimum(nearest, dist[i], out=nearest)
+    nearest[chosen] = -np.inf
+    while len(chosen) < min(nland, len(dist)):
+        index = int(np.argmax(nearest))
+        chosen.append(index)
+        np.minimum(nearest, dist[index], out=nearest)
+        nearest[index] = -np.inf
     return np.asarray(chosen, dtype=int)
-
-
-def soap_table(minfile: Path, n_atoms: int, n_r: int, n_a: int, kind: str, dest: Path, workers: int):
-    import occ_book_soap as soap
-
-    soap.MINFILE = minfile
-    soap.DEST = dest
-    soap.N_ATOMS = n_atoms
-    energy, frames = soap.load_min(minfile, n_atoms)
-    if workers > 1:
-        fp = soap.build_family(frames, n_r, n_a, workers=workers)[kind]
-    else:
-        fp = soap.build_fps(frames, kind, n_r, n_a)
-    return energy, fp
-
-
-def pair_table(minfile: Path, n_atoms: int):
-    import occ_book_dpair as dpair
-
-    energy, frames = dpair.load_min(minfile, n_atoms)
-    hd = np.vstack([dpair.sorted_pairs(pos) for pos in frames])
-    return energy, hd
 
 
 def main() -> None:
@@ -96,50 +88,52 @@ def main() -> None:
     ap.add_argument("--land-idx", type=Path, default=None)
     ap.add_argument("--n-land", type=int, default=0, help="write --landmarks with this many rows")
     ap.add_argument("--pin", type=int, action="append", default=[], help="landmark index to pin")
-    ap.add_argument("--dest", type=Path, default=None, help="SOAP worker cache")
+    ap.add_argument("--dest", type=Path, default=None, help="working directory for the book")
     ap.add_argument("--workers", type=int, default=1)
     ap.add_argument("--n-r", type=int, default=16)
     ap.add_argument("--n-a", type=int, default=8)
     ap.add_argument("--soap-kind", choices=("mean", "meanstd", "sorted"), default="mean")
     args = ap.parse_args()
-    dest = args.dest or args.out.parent
-    dest.mkdir(parents=True, exist_ok=True)
-
+    if args.n_atoms < 2 or args.workers <= 0 or args.n_r <= 0 or args.n_a < 0:
+        ap.error("need at least two atoms, positive workers and radial bins, and nonnegative angular bins")
+    if args.n_land < 0 or (args.pin and not args.n_land):
+        ap.error("landmark pins require a positive --n-land")
+    if args.dest:
+        args.dest.mkdir(parents=True, exist_ok=True)
+    try:
+        energy, frames = load_book(args.min, args.n_atoms)
+    except ValueError as exc:
+        ap.error(str(exc))
     if args.kind == "soap":
-        energy, hd = soap_table(
-            args.min, args.n_atoms, args.n_r, args.n_a, args.soap_kind, dest, args.workers
-        )
-        comment = (
-            f"SOAP {args.soap_kind} n_r={args.n_r} n_a={args.n_a} "
-            f"rows={hd.shape[0]} D={hd.shape[1]}"
-        )
+        hd = neighbor_table(frames, args.soap_kind, args.n_r, args.n_a, args.workers)
+        label = f"radial/angular {args.soap_kind} n_r={args.n_r} n_a={args.n_a}"
     else:
-        energy, hd = pair_table(args.min, args.n_atoms)
-        comment = f"sorted internuclear pairs descending rows={hd.shape[0]} D={hd.shape[1]}"
+        hd = sorted_pairs(frames)
+        label = "sorted internuclear pairs descending"
 
-    write_table(args.out, hd, comment)
+    distances = pdist(hd)
+    positive = distances[distances > 0]
+    sigma = max(float(np.median(positive)), 1e-9) if positive.size else 1.0
+    if args.n_land:
+        try:
+            idx = farthest_on_d(
+                squareform(distances), args.n_land, args.pin or [int(np.argmin(energy))]
+            )
+        except ValueError as exc:
+            ap.error(str(exc))
+
+    write_table(args.out, hd, f"{label} rows={len(hd)} D={hd.shape[1]}")
     if args.energy is not None:
-        write_table(args.energy, energy.reshape(-1, 1), f"energy rows={energy.shape[0]}")
-
-    sigma = median_l2_sigma(hd)
+        write_table(args.energy, energy[:, None], f"energy rows={len(energy)}")
     if args.sigma is not None:
-        args.sigma.write_text("%.10e\n" % sigma)
-        print("wrote", args.sigma, "sigma", sigma)
-    else:
-        print("sigma", sigma)
-
-    if args.n_land > 0:
-        import occ_book_soap as soap
-
-        dist = soap.pairwise_l2(hd)
-        np.fill_diagonal(dist, 0.0)
-        must = list(args.pin)
-        if not must:
-            must = [int(np.argmin(energy))]
-        idx = farthest_on_d(dist, args.n_land, must)
-        lm_path = args.landmarks if args.landmarks is not None else args.out.with_suffix(".lm")
-        write_table(lm_path, hd[idx], f"landmarks n={len(idx)} of {hd.shape[0]}")
-        idx_path = args.land_idx if args.land_idx is not None else lm_path.with_suffix(".idx")
+        args.sigma.parent.mkdir(parents=True, exist_ok=True)
+        args.sigma.write_text(f"{sigma:.10e}\n")
+    print("sigma", sigma)
+    if args.n_land:
+        lm_path = args.landmarks or args.out.with_suffix(".lm")
+        idx_path = args.land_idx or lm_path.with_suffix(".idx")
+        write_table(lm_path, hd[idx], f"landmarks n={len(idx)} of {len(hd)}")
+        idx_path.parent.mkdir(parents=True, exist_ok=True)
         np.savetxt(idx_path, idx, fmt="%d")
         print("wrote", idx_path, "nland", len(idx))
 
