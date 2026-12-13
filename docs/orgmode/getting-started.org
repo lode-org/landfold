@@ -26,9 +26,21 @@ bash examples/cosmo-lj38/run.sh
 The script selects 200 landmarks, fits a map, projects all 3,451 frames
 and writes =out/ts.proj= in the example directory. In =out/fes.csv=
 each row pairs an occupancy with a grid position and a relative cost.
-The optional =--csv-metadata= flag records the thermal energy and grid
-dimensions in the file. Open =out/lj38_committor.pdf= to compare the
-measured probabilities with four reference structures.
+With =--csv-metadata= the example writes the schema and thermal energy
+above the column names. The first four lines of =out/fes.csv= read
+
+#+begin_example
+# landfold-schema: landfold.fes.v1
+# landfold-kt: 0.168
+# x y F rho
+-11.40177400 -7.27671041 nan 0.00000000e0
+#+end_example
+
+Here =--nx 80 --ny 80= gives 6,400 cells. Count the distinct values in
+the first two columns to recover the grid dimensions. The first cell is
+empty, so its density is zero and its free energy is undefined. Open
+=out/lj38_committor.pdf= to compare the measured probabilities with
+four reference structures.
 
 #+begin_export rst
 .. figure:: /_figures/landfold/lj38_fes-web.png
