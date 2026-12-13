@@ -206,9 +206,17 @@ return dictionaries tagged with `landfold.*.v1` schemas and retain stress,
 density, χ, nearest-landmark diagnostics, and caller-supplied source metadata
 for plotting adapters. pyo3/numpy stay on 0.29 so the graph
 shares one major with dlpk 0.4.1. dlpk's `pyo3` feature stays off
-(`pyo3-ffi` is `links = "python"`). Check on the remote builder:
-Install the optional Chemparseplot bridge dependencies with
-`pip install 'landfold[chemparseplot]'`.
+(`pyo3-ffi` is `links = "python"`). Build the wheel with uv and the
+Rust toolchain. Use a clean `dist` directory to select the wheel
+from this build.
+
+```bash
+uv run --no-project --python 3.12 --with 'maturin>=1.7,<2' \
+  maturin build --locked --release -i python --out dist
+wheels=("$PWD"/dist/landfold-*.whl)
+uv run --no-project --python 3.12 --with "${wheels[0]}[chemparseplot]" \
+  python -c "import landfold; print(landfold.fes_xy.__doc__)"
+```
 
 The structured dictionaries use `coordinates` plus `stress` for embeddings,
 `coordinates` plus `chi`, `nearest_distance`, and `nearest_index` for

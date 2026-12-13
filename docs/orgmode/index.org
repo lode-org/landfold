@@ -5,6 +5,24 @@
 #+STATUS: Active
 #+OPTIONS: toc:nil num:nil
 
+A compact cluster of 38 atoms can end up in either of two basins.
+Which one will it reach first? Project each configuration onto the same
+map and colour it by the measured probability of reaching B first.
+
+#+begin_export rst
+.. figure:: /_figures/landfold/lj38_committor-web.png
+   :alt: The LJ38 committor map separates a compact red region from a diffuse blue region. Four reference structures appear alongside their coordination histograms.
+   :target: https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/4740b4a3921758074a13d8523db37c617e340133/landfold/lj38_committor.pdf
+
+   Each occupied cell averages the committors of the frames inside it.
+   The four numbered clusters are independent reference structures.
+#+end_export
+
+[[file:getting-started.org][Reproduce the map]] and [[file:spec.org][compare it with occupancy]].
+Data adapted from M. Ceriotti, [[https://www.epfl.ch/labs/cosmo/index-html/teaching/page-110059-en-html/][EPFL COSMO exercise 5]] (2019).
+The maps, coordination histograms and rendered structures are available
+under [[https://creativecommons.org/licenses/by-sa/4.0/][CC BY-SA 4.0]].
+
 * About
 
 ~landfold~ (Landscape And Nonlinear Distance Folding Onto Low

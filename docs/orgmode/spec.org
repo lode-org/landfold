@@ -149,6 +149,22 @@ embedding remains =Solver::Standard= (full-pair CG).
 
 * FES
 
+The [[file:getting-started.org][LJ38 example]] puts two observables on one grid. A committor is
+the probability of reaching B before A from the selected configuration.
+The other observable counts frames. Changing which configurations enter
+the sample changes that count. In a selected transition ensemble it gives
+a relative occupancy cost. An equilibrium free energy would require
+equilibrium sampling or the appropriate statistical weights.
+
+#+begin_export rst
+.. figure:: /_figures/landfold/lj38_committor-web.png
+   :alt: Estimated probability of reaching basin B across occupied bins of the LJ38 map.
+#+end_export
+
+Data adapted from M. Ceriotti, [[https://www.epfl.ch/labs/cosmo/index-html/teaching/page-110059-en-html/][EPFL COSMO exercise 5]] (2019).
+The maps, coordination histograms and rendered structures are available
+under [[https://creativecommons.org/licenses/by-sa/4.0/][CC BY-SA 4.0]].
+
 =F/kT = -ln(ρ/ρ_max)= on a 2-D histogram of the embedding
 (Ferrenberg and Swendsen, *Phys. Rev. Lett.* **63**, 1195 (1989),
 DOI 10.1103/PhysRevLett.63.1195). Empty bins stay empty (=None= /

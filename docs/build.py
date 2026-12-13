@@ -21,6 +21,7 @@ import tomllib
 import pypandoc
 
 from check_links import check_links
+from fetch_figures import fetch_figures
 
 DOCS = Path(__file__).resolve().parent
 ROOT = DOCS.parent
@@ -53,6 +54,7 @@ def main():
         default="https://landfold.rgoswami.me/",
         help="absolute documentation root for canonical URLs",
     )
+    parser.add_argument("--offline", action="store_true", help="use cached figures only")
     args = parser.parse_args()
     head = subprocess.run(
         ["git", "-C", str(ROOT), "rev-parse", "HEAD"],
@@ -63,6 +65,9 @@ def main():
     with tempfile.TemporaryDirectory(prefix="landfold-docs-") as tmp:
         source = Path(tmp) / "source"
         source.mkdir()
+        cache = DOCS / "_figures"
+        fetch_figures(cache, offline=args.offline)
+        (source / "_figures").symlink_to(cache, target_is_directory=True)
         for org in sorted((DOCS / "orgmode").glob("*.org")):
             subprocess.run(
                 [

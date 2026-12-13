@@ -13,6 +13,35 @@ cargo test --release
 cargo build --release --bins
 #+end_src
 
+* Map 3,451 structures
+
+The [[file:../../examples/cosmo-lj38/README.org][LJ38 example]] ships with the ten coordination descriptors and a
+committor per frame. Run the pipeline from the repository root with
+=uv= on the path.
+
+#+begin_src sh
+bash examples/cosmo-lj38/run.sh
+#+end_src
+
+The script selects 200 landmarks, fits a map, projects all 3,451 frames
+and writes =out/ts.proj= in the example directory. In =out/fes.csv=
+each row pairs an occupancy with a grid position and a relative cost.
+The optional =--csv-metadata= flag records the thermal energy and grid
+dimensions in the file. Open =out/lj38_committor.pdf= to compare the
+measured probabilities with four reference structures.
+
+#+begin_export rst
+.. figure:: /_figures/landfold/lj38_fes-web.png
+   :alt: Relative occupancy cost on the projected LJ38 coordinates, with four reference structures and their coordination fingerprints.
+   :target: https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/4740b4a3921758074a13d8523db37c617e340133/landfold/lj38_fes.pdf
+
+   The colour records sampling density. White cells contain no samples.
+#+end_export
+
+Data adapted from M. Ceriotti, [[https://www.epfl.ch/labs/cosmo/index-html/teaching/page-110059-en-html/][EPFL COSMO exercise 5]] (2019).
+The maps, coordination histograms and rendered structures are available
+under [[https://creativecommons.org/licenses/by-sa/4.0/][CC BY-SA 4.0]].
+
 * Python feature
 
 Optional CPython module (=embed_euclid=, =project_euclid=,
@@ -25,6 +54,18 @@ would add a second =pyo3-ffi= =links = "python"= edge).
 cargo tree -e features --features python
 bash scripts/check_pyo3_pin.sh
 cargo check --release --features python
+#+end_src
+
+Build the extension and import the wheel with its plotting dependencies
+in an isolated Python environment. Use an empty =dist= directory so that
+the glob selects only the wheel for this build.
+
+#+begin_src bash
+uv run --no-project --python 3.12 --with 'maturin>=1.7,<2' \
+  maturin build --locked --release -i python --out dist
+wheels=("$PWD"/dist/landfold-*.whl)
+uv run --no-project --python 3.12 --with "${wheels[0]}[chemparseplot]" \
+  python -c "import landfold; print(landfold.fes_xy.__doc__)"
 #+end_src
 
 =landfold --version= is the CLI binary and does not load the
