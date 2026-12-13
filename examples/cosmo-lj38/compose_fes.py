@@ -156,6 +156,7 @@ def draw(committor=False):
     try:
         for ext in ("svg", "pdf", "png"):
             fig.savefig(OUT / f"{name}.{ext}", dpi=200)
+        fig.savefig(OUT / f"{name}-web.png", dpi=105)
     finally:
         plt.close(fig)
     print(f"{name}: {len(pb)} observations, {np.count_nonzero(count)} occupied cells")
