@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["matplotlib>=3.8", "numpy>=1.26", "scipy>=1.11"]
+# ///
 """Compact-support IDW of E-E_GM on a landfold plane.
 
 The field is quenched energy, not occupancy invert. Kernel and support
@@ -48,23 +52,30 @@ def main() -> None:
     energy = load_energy(args.energy)
     if energy.shape[0] != xy.shape[0]:
         raise SystemExit(f"energy {energy.shape} vs xy {xy.shape}")
+    if len(energy) < 2 or not (np.isfinite(xy).all() and np.isfinite(energy).all()):
+        ap.error("need at least two finite energy and coordinate rows")
     gm = int(np.argmin(energy)) if args.gm_idx is None else args.gm_idx
+    if not 0 <= gm < len(energy) or energy[gm] != energy.min():
+        ap.error("--gm-idx must identify a minimum-energy row")
+    if args.ico_idx is not None and not 0 <= args.ico_idx < len(energy):
+        ap.error("--ico-idx lies outside the book")
     z = energy - float(energy[gm])
+    vmax = float(z.max()) or 1.0
     k = min(6, xy.shape[0])
     gx, gy, field = idw.fill(xy, z, k=k)
 
     fig, ax = plt.subplots(figsize=(6.4, 5.4), facecolor="white")
     mesh = ax.pcolormesh(
-        gx, gy, np.clip(field, 0, 5.0), cmap=idw.PES, shading="auto", vmin=0, vmax=5.0
+        gx, gy, field, cmap=idw.PES, shading="auto", vmin=0, vmax=vmax
     )
     ax.scatter(
         xy[:, 0],
         xy[:, 1],
-        c=np.clip(z, 0, 5.0),
+        c=z,
         s=7,
         cmap=idw.PES,
         vmin=0,
-        vmax=5.0,
+        vmax=vmax,
         edgecolors="none",
         alpha=0.55,
         zorder=20,

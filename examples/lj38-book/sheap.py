@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["matplotlib>=3.8", "numpy>=1.26", "scipy>=1.11"]
+# ///
 """SHEAP dual-funnel layout of a minima book, filled with energy IDW.
 
 Calls scripts/occ_book_sheap.py for the structure-kNN dual funnel and
@@ -19,6 +23,9 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+from scipy.spatial.distance import pdist, squareform
+
+from min_to_hist import load_book, sorted_pairs
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -44,21 +51,15 @@ def write_energy(path: Path, energy: np.ndarray) -> None:
     print("wrote", path, energy.shape[0])
 
 
-def seed_dpair(dest: Path, pair_hist: Path | None) -> None:
-    """Reuse pair HD as the SHEAP structure distance if the table exists."""
-    cache = dest / "dpair.npy"
-    if cache.is_file():
-        print("reuse", cache)
-        return
-    if pair_hist is None or not pair_hist.is_file():
-        return
-    hd = np.loadtxt(pair_hist)
-    if hd.ndim != 2:
-        return
-    dist = sheap.pairwise_l2(hd)
-    dest.mkdir(parents=True, exist_ok=True)
-    np.save(cache, dist)
-    print("wrote", cache, dist.shape)
+def seed_dpair(dest: Path, pair_hist: Path | None, frames: np.ndarray) -> None:
+    """Check all pair rows against the input book, even when its size is unchanged."""
+    hd = sorted_pairs(frames)
+    if pair_hist is not None:
+        supplied = np.loadtxt(pair_hist, ndmin=2)
+        if supplied.shape != hd.shape or not np.allclose(supplied, hd, rtol=1e-8, atol=1e-10):
+            raise ValueError(f"{pair_hist}: pair distances do not match this minima book")
+    # The layout reader prefers this file. Never reuse a matrix from another book.
+    np.save(dest / "dpair.npy", squareform(pdist(hd)))
 
 
 def bind(minfile: Path, energy: Path, dest: Path, fig: Path, natoms: int) -> None:
@@ -90,10 +91,18 @@ def resolve_ico(energy: np.ndarray) -> int | None:
     return ico
 
 
+def reference_match(frame: np.ndarray, name: str) -> bool:
+    """Compare pair distances without depending on atom order or orientation."""
+    source = ROOT / "examples" / "cosmo-lj38" / f"lj38_{name}.xyz"
+    reference = np.loadtxt(source, skiprows=2, usecols=(1, 2, 3))
+    return np.allclose(np.sort(pdist(frame)), np.sort(pdist(reference)), rtol=5e-4)
+
+
 def paint(xy: np.ndarray, energy: np.ndarray, fig_path: Path, title: str) -> None:
     gm = int(np.argmin(energy))
     ico = resolve_ico(energy)
     z = energy - float(energy[gm])
+    vmax = float(z.max()) or 1.0
     k = min(6, xy.shape[0])
     gx, gy, field = sheap_idw.fill(xy, z, k=k)
     fgm = sheap_idw.sample(gx, gy, field, xy[gm])
@@ -106,20 +115,20 @@ def paint(xy: np.ndarray, energy: np.ndarray, fig_path: Path, title: str) -> Non
     mesh = ax.pcolormesh(
         gx,
         gy,
-        np.clip(field, 0, sheap_idw.VMAX),
+        field,
         cmap=sheap_idw.PES,
         shading="auto",
         vmin=0,
-        vmax=sheap_idw.VMAX,
+        vmax=vmax,
     )
     ax.scatter(
         xy[:, 0],
         xy[:, 1],
-        c=np.clip(z, 0, sheap_idw.VMAX),
+        c=z,
         s=7,
         cmap=sheap_idw.PES,
         vmin=0,
-        vmax=sheap_idw.VMAX,
+        vmax=vmax,
         edgecolors="none",
         alpha=0.55,
         zorder=20,
@@ -197,6 +206,10 @@ def main() -> None:
         "--title",
         default=r"SHEAP dual-funnel  energy IDW  $E-E_{\mathrm{GM}}$",
     )
+    ap.add_argument(
+        "--when-applicable", action="store_true",
+        help="For a general pair map, add this layout only with both LJ38 references.",
+    )
     args = ap.parse_args()
     if args.min is None:
         raise SystemExit("set --min or MIN to the .min book")
@@ -211,22 +224,37 @@ def main() -> None:
     fig_path = args.out if args.out is not None else dest / "sheap_idw.png"
     fig_path = fig_path.resolve()
 
-    if args.energy is not None and args.energy.is_file():
+    energy, frames = load_book(minfile, args.n_atoms)
+    if args.energy is not None:
         energy_path = args.energy
-        energy = load_energy(energy_path)
+        given = load_energy(energy_path)
+        if given.shape != energy.shape or not np.isfinite(given).all():
+            ap.error("provide one finite energy per structure")
+        if args.xy is None and not np.allclose(given, energy, rtol=0, atol=1e-5):
+            ap.error("layout energies must match the book in row order")
     else:
-        energy, _frames = sheap.load_min(minfile, args.n_atoms)
         energy_path = dest / "book.energy"
         write_energy(energy_path, energy)
 
-    pair_hist = args.pair_hist
-    if pair_hist is None:
-        candidate = dest / "pair.hist"
-        pair_hist = candidate if candidate.is_file() else None
-
     bind(minfile, energy_path, dest, fig_path, args.n_atoms)
     if args.xy is None:
-        seed_dpair(dest, pair_hist)
+        gm = int(np.argmin(energy))
+        ico = resolve_ico(energy)
+        if (
+            args.n_atoms != 38 or ico is None
+            or abs(energy[gm] - sheap.GM_E) > 1e-4
+            or abs(energy[ico] - sheap.ICO_E) > 1e-4
+            or len(energy) < 3
+            or not reference_match(frames[gm], "fcc")
+            or not reference_match(frames[ico], "ico")
+        ):
+            reason = "The dual-funnel layout needs the LJ38 FCC and icosahedral minima plus other structures."
+            if args.when_applicable:
+                print(reason)
+                return
+            ap.error(reason)
+        sheap.GM_IDX, sheap.ICO_IDX = gm, ico
+        seed_dpair(dest, args.pair_hist, frames)
         sheap.main()
         xy_path = dest / "sheap.xy"
     else:
@@ -242,6 +270,8 @@ def main() -> None:
     energy = load_energy(energy_path)
     if energy.shape[0] != xy.shape[0]:
         raise SystemExit(f"energy {energy.shape} vs xy {xy.shape}")
+    if len(energy) < 2 or not np.isfinite(xy).all():
+        ap.error("need at least two finite points for interpolation")
     paint(xy, energy, fig_path, args.title)
 
 

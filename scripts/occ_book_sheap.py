@@ -785,9 +785,9 @@ def main() -> None:
     energy, frames = load_min(MINFILE)
     n = len(energy)
     if abs(float(energy[GM_IDX]) - GM_E) > 1e-4:
-        raise SystemExit(f"index 0 is not GM: {energy[GM_IDX]}")
+        raise SystemExit(f"index {GM_IDX} is not GM: {energy[GM_IDX]}")
     if abs(float(energy[ICO_IDX]) - ICO_E) > 1e-4:
-        raise SystemExit(f"index 40 is not ico: {energy[ICO_IDX]}")
+        raise SystemExit(f"index {ICO_IDX} is not ico: {energy[ICO_IDX]}")
     print("n", n, "E[GM]", float(energy[GM_IDX]), "E[ico]", float(energy[ICO_IDX]))
 
     dist = load_or_compute_dpair(frames, DEST)
@@ -802,6 +802,8 @@ def main() -> None:
 
     reps, assign = unique_reps(dist, energy, eps=DUP_EPS)
     print("unique structures", len(reps), "of", n, "dup_eps", DUP_EPS)
+    if len(reps) < 3:
+        raise ValueError("the two Laplacian coordinates need at least three distinct structures")
     d_u = dist[np.ix_(reps, reps)]
     e_u = energy[reps]
     gm_u = int(np.where(reps == assign[GM_IDX])[0][0])
@@ -940,7 +942,7 @@ def main() -> None:
 
     rec, xy_u, attract, knn, alpha = best
     xy_all = expand_xy(xy_u, reps, assign)
-    # copies sit on their representative; GM/ico indices stay 0 and 40
+    # Map every duplicate to its representative and restore the book order.
     xy_all = place_gm_ico(xy_all, GM_IDX, ICO_IDX)
 
     print("save coordinates")
