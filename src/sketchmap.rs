@@ -378,6 +378,7 @@ impl SketchMap2d {
             midweight: false,
             pair_weights: None,
             init_transformed: true,
+            stress_faithful: false,
         };
         let (embedding, _) = crate::embed(
             points.view(),
