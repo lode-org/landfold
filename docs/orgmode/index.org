@@ -12,7 +12,7 @@ map and colour it by the measured probability of reaching B first.
 #+begin_export rst
 .. figure:: /_figures/landfold/lj38_committor-web.png
    :alt: The LJ38 committor map separates a compact red region from a diffuse blue region. Four reference structures appear alongside their coordination histograms.
-   :target: https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/4740b4a3921758074a13d8523db37c617e340133/landfold/lj38_committor.pdf
+   :target: https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/8b9739e6946cd01ffa137db6d5064d98d557aee0/landfold/lj38_committor.pdf
 
    Each occupied cell averages the committors of the frames inside it.
    The four numbered clusters are independent reference structures.
@@ -20,7 +20,7 @@ map and colour it by the measured probability of reaching B first.
 #+end_export
 
 [[file:getting-started.org][Reproduce the map]] and [[file:spec.org][compare it with occupancy]].
-The [[https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/53c532e8f45026c34e64726e61543df2b560d45c/atlas/molecular-landscapes.mp4#t=7.5,22.5][LJ38 sequence]] starts with the two packings on the same length
+The [[https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/8b9739e6946cd01ffa137db6d5064d98d557aee0/atlas/molecular-landscapes.mp4#t=7.5,22.5][LJ38 sequence]] starts with the two packings on the same length
 scale. The following projection shows the individual committors.
 
 Data adapted from M. Ceriotti, [[https://github.com/lab-cosmo/sampling-tutorial/tree/bf9b1018215102021847ffb374706defbbe0c16e/ex5][exercise 5, Statistical methods in atomistic computer simulations]] (2019).

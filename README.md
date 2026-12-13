@@ -3,15 +3,15 @@
 Map high-dimensional structures onto a plane, project new configurations
 onto that same map and see which measurements separate them.
 
-![Measured probability of reaching basin B across 3,451 LJ38 frames, with four cluster structures and their coordination fingerprints](https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/4740b4a3921758074a13d8523db37c617e340133/landfold/lj38_committor-web.png)
+![Measured probability of reaching basin B across 3,451 LJ38 frames, with four cluster structures and their coordination fingerprints](https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/8b9739e6946cd01ffa137db6d5064d98d557aee0/landfold/lj38_committor-web.png)
 
 The compact red region contains frames likely to reach basin B first.
 Blue cells favour A. The numbered structures are independent projections.
-The [companion density map](https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/4740b4a3921758074a13d8523db37c617e340133/landfold/lj38_fes-web.png) shows how
+The [companion density map](https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/8b9739e6946cd01ffa137db6d5064d98d557aee0/landfold/lj38_fes-web.png) shows how
 the sample density varies across the occupied cells.
 
-[Watch the two packings and the projection in motion](https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/53c532e8f45026c34e64726e61543df2b560d45c/atlas/molecular-landscapes.mp4#t=7.5,22.5)
-or [download the plates](https://huggingface.co/datasets/HaoZeke/plot-docs/tree/53c532e8f45026c34e64726e61543df2b560d45c/atlas).
+[Watch the two packings and the projection in motion](https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/8b9739e6946cd01ffa137db6d5064d98d557aee0/atlas/molecular-landscapes.mp4#t=7.5,22.5)
+or [download the plates](https://huggingface.co/datasets/HaoZeke/plot-docs/tree/8b9739e6946cd01ffa137db6d5064d98d557aee0/atlas).
 The film compares both structures on the same length scale.
 
 ## Reproduce this figure
@@ -26,7 +26,7 @@ cargo build --release --locked --bin landfold
 bash examples/cosmo-lj38/run.sh
 ```
 
-[Download the printable figures](https://huggingface.co/datasets/HaoZeke/plot-docs/tree/4740b4a3921758074a13d8523db37c617e340133/landfold) in PDF, PNG or SVG.
+[Download the printable figures](https://huggingface.co/datasets/HaoZeke/plot-docs/tree/8b9739e6946cd01ffa137db6d5064d98d557aee0/landfold) in PDF, PNG or SVG.
 The example adapts [M. Ceriotti's exercise 5](https://github.com/lab-cosmo/sampling-tutorial/tree/bf9b1018215102021847ffb374706defbbe0c16e/ex5) under
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 Landfold (Landscape And Nonlinear Distance Folding Onto Low Dimensions)

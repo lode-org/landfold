@@ -6,7 +6,7 @@
 
 * Read the map
 
-[[https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/4740b4a3921758074a13d8523db37c617e340133/landfold/lj38_committor-web.png]]
+[[https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/8b9739e6946cd01ffa137db6d5064d98d557aee0/landfold/lj38_committor-web.png]]
 
 The left cluster mostly reaches basin A first. The dense patch on the
 right mostly reaches B. Each cell shows the mean of column 2 in
@@ -14,7 +14,7 @@ right mostly reaches B. Each cell shows the mean of column 2 in
 from a mixture of frames close to 0 and 1. Only 68 of the 3451 individual
 frames have committors between 0.4 and 0.6 inclusive.
 
-[[https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/4740b4a3921758074a13d8523db37c617e340133/landfold/lj38_fes-web.png]]
+[[https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/8b9739e6946cd01ffa137db6d5064d98d557aee0/landfold/lj38_fes-web.png]]
 
 Colour here gives the cost of observing a cell relative to the most
 populated cell in this sample. Of 6400 cells, 1208 contain observations.
@@ -64,8 +64,8 @@ landfold fes --input out/ts.proj --nx 80 --ny 80 --kt 0.168 \
 
 * Run
 
-[[https://huggingface.co/datasets/HaoZeke/plot-docs/tree/4740b4a3921758074a13d8523db37c617e340133/landfold][Download the published figures]] to compare with your run.
-The [[https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/4740b4a3921758074a13d8523db37c617e340133/SHA256SUMS][checksum list]] covers the previews and printable files.
+[[https://huggingface.co/datasets/HaoZeke/plot-docs/tree/8b9739e6946cd01ffa137db6d5064d98d557aee0/landfold][Download the published figures]] to compare with your run.
+The [[https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/8b9739e6946cd01ffa137db6d5064d98d557aee0/SHA256SUMS][checksum list]] covers the previews and printable files.
 
 
 #+begin_src sh
