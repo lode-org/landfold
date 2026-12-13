@@ -1,6 +1,15 @@
 # Changelog
 
-## Unreleased
+## [0.2.0](https://github.com/lode-org/landfold/tree/v0.2.0) - 2026-12-13
+
+- Reproduce [six energy maps from 64 quenches](https://landfold.rgoswami.me/minima).
+  Each view has a printable figure, a full-size PNG and a web preview.
+  Compare the complete Gaussian process surface and variance contours
+  with inverse distance weighting on the same minima.
+- Draw [free energy and committor maps](https://landfold.rgoswami.me/getting-started)
+  and compare the probabilities with the molecular geometries.
+- Read and export [the method references](https://landfold.rgoswami.me/references)
+  in BibTeX and CSL JSON. The manual supports offline builds from cached data.
 
 - Add descriptor-agnostic DECAF with projectable classical MDS,
   broken-stick dimension selection, the paper bandwidth heuristic,

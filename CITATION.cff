@@ -1,5 +1,7 @@
 cff-version: 1.2.0
 title: landfold
+version: 0.2.0
+date-released: 2026-12-13
 message: If you use this software, cite the sigmoid-distance embedding papers.
 type: software
 authors:
