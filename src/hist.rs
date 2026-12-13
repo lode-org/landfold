@@ -315,6 +315,10 @@ impl Histogram2d {
 
     pub fn add(&mut self, x: f64, y: f64, w: f64) -> Result<()> {
         self.validate_state()?;
+        self.accumulate(x, y, w)
+    }
+
+    fn accumulate(&mut self, x: f64, y: f64, w: f64) -> Result<()> {
         if !x.is_finite() || !y.is_finite() || !w.is_finite() || w < 0.0 {
             return Err(LandfoldError::Msg(
                 "histogram samples and weights must be finite; weights must be nonnegative".into(),
@@ -350,11 +354,14 @@ impl Histogram2d {
         if w.is_some_and(|weights| weights.len() != xy.nrows()) {
             return Err(LandfoldError::Shape("histogram weight length"));
         }
+        // Validate the grid once per batch. Only a successful batch replaces it.
+        self.validate_state()?;
         let mut next = self.clone();
         for i in 0..xy.nrows() {
             let ww = w.map(|ww| ww[i]).unwrap_or(1.0);
-            next.add(xy[(i, 0)], xy[(i, 1)], ww)?;
+            next.accumulate(xy[(i, 0)], xy[(i, 1)], ww)?;
         }
+        next.validate_state()?;
         *self = next;
         Ok(())
     }
@@ -964,24 +971,21 @@ fn validate_fes_kt(kt: f64) -> Result<()> {
 }
 
 fn uniform_edges(edges: &Array1<f64>) -> bool {
-    let Some((&first, rest)) = edges
-        .as_slice_memory_order()
-        .and_then(|edges| edges.split_first())
-    else {
+    if edges.len() < 2 {
         return false;
-    };
-    let Some(&second) = rest.first() else {
+    }
+    let n = edges.len() - 1;
+    let lo = edges[0];
+    let span = edges[n] - lo;
+    if !span.is_finite() || span <= 0.0 {
         return false;
-    };
-    let width = second - first;
-    rest.windows(2).all(|pair| {
-        let actual = pair[1] - pair[0];
-        let scale = width
-            .abs()
-            .max(actual.abs())
-            .max(pair[0].abs())
-            .max(pair[1].abs());
-        (actual - width).abs() <= 16.0 * f64::EPSILON * scale
+    }
+    // Subtracting neighboring edges near zero loses the scale of the
+    // endpoints that produced them. Compare each location to its grid point.
+    let tolerance = 4.0 * f64::EPSILON * lo.abs().max(span);
+    (1..n).all(|i| {
+        let expected = lo + span * (i as f64 / n as f64);
+        (edges[i] - expected).abs() <= tolerance
     })
 }
 
@@ -1308,6 +1312,28 @@ mod tests {
         let hi = f64::from_bits(lo.to_bits() + 1);
         assert!(Histogram1d::new(lo, hi, 4).is_err());
         assert!(Histogram2d::new(lo, hi, 4, 0.0, 1.0, 2).is_err());
+    }
+
+    #[test]
+    fn accepts_the_projected_lj38_grid_across_zero() {
+        let points = array![
+            [-10.620780782108, -6.666590184992],
+            [7.489207485454, 7.481125117839],
+            [0.0, 0.0],
+        ];
+        let fes = fes_from_points(points.view(), 80, 80, 0.168, 0.05, None).unwrap();
+        assert_eq!(fes.f.iter().flatten().count(), 3);
+        assert!(fes.f.iter().flatten().all(|&energy| energy == 0.0));
+    }
+
+    #[test]
+    fn failed_batch_preserves_counts_and_total() {
+        let mut h = Histogram2d::new(-1.0, 1.0, 2, -1.0, 1.0, 2).unwrap();
+        h.add(0.5, 0.5, 2.0).unwrap();
+        let points = array![[-0.5, -0.5], [0.5, f64::NAN]];
+        assert!(h.add_points(points.view(), None).is_err());
+        assert_eq!(h.counts, array![[0.0, 0.0], [0.0, 2.0]]);
+        assert_eq!(h.samples, 2.0);
     }
 
     #[test]
