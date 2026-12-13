@@ -1,0 +1,28 @@
+#+TITLE: Cite the calculation
+
+A map made with landfold has at least two ingredients. Record the
+software version and cite the method used to obtain the coordinates.
+For the [[file:minima.org][64 quenches]], include the input geometries and the
+Lennard-Jones potential. For a trajectory, include the sampling protocol.
+
+#+begin_export rst
+.. ookcite-cite::
+   :cff: CITATION.cff
+   :collection: landfold
+#+end_export
+
+* Find the method
+
+Search for =sketch-map= to compare the original construction with
+its use as a collective variable. Select the records that describe
+your calculation and export them, or [[https://ookcite.turtletech.us/shared/DWWF4sclIj4O][open the collection in OokCite]].
+
+#+begin_export rst
+.. ookcite-collection:: landfold
+   :title: Landscape representations and dimensionality reduction
+   :group: year
+   :facets: true
+
+.. ookcite-bib:: landfold
+   :collapsed: true
+#+end_export

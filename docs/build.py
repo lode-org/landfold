@@ -7,6 +7,7 @@
 #   "sphinx-copybutton==0.5.2",
 #   "sphinx-design==0.8.0",
 #   "sphinx-sitemap==2.9.1",
+#   "sphinx-ookcite @ git+https://github.com/TurtleTech-ehf/ookcite-ssg.git@56359f5710e72d7351ccdc206148456702a2243b#subdirectory=packages/sphinx-ookcite",
 # ]
 # ///
 """Export the Org-mode manual to RST and build the HTML documentation."""
@@ -54,7 +55,7 @@ def main():
         default="https://landfold.rgoswami.me/",
         help="absolute documentation root for canonical URLs",
     )
-    parser.add_argument("--offline", action="store_true", help="use cached figures only")
+    parser.add_argument("--offline", action="store_true", help="use cached figures and bibliography only")
     args = parser.parse_args()
     head = subprocess.run(
         ["git", "-C", str(ROOT), "rev-parse", "HEAD"],
@@ -65,6 +66,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="landfold-docs-") as tmp:
         source = Path(tmp) / "source"
         source.mkdir()
+        (source / "CITATION.cff").write_bytes((ROOT / "CITATION.cff").read_bytes())
         cache = DOCS / "_figures"
         fetch_figures(cache, offline=args.offline)
         (source / "_figures").symlink_to(cache, target_is_directory=True)
@@ -101,6 +103,8 @@ def main():
                 Path(tmp) / "doctrees",
                 "-D",
                 f"version={args.version}",
+                "-D",
+                f"ookcite_offline={int(args.offline)}",
                 "-D",
                 f"release={args.version}",
                 "-D",

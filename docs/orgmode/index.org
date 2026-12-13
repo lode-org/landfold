@@ -28,6 +28,12 @@ Data adapted from M. Ceriotti, [[https://github.com/lab-cosmo/sampling-tutorial/
 The maps, coordination histograms and rendered structures are available
 under [[https://creativecommons.org/licenses/by-sa/4.0/][CC BY-SA 4.0]].
 
+* Check the minima
+
+[[file:minima.org][Compare the two descriptors]] on 64 quenched LJ38 structures. The
+maps retain the entire extrapolated energy field and trace its uncertainty.
+[[file:references.org][Find the method papers and copy the citation]].
+
 * About
 
 ~landfold~ (Landscape And Nonlinear Distance Folding Onto Low
@@ -75,5 +81,7 @@ stress definitions, solvers, and the C++ oracle parity contract.
    :caption: Documentation
 
    Getting started <getting-started>
+   Maps of quenched minima <minima>
    Specification <spec>
+   References and software <references>
 #+end_export

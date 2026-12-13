@@ -9,10 +9,16 @@ release = "0.1.0"
 
 extensions = [
     "sphinx.ext.mathjax",
+    "sphinx_ookcite",
     "sphinx_copybutton",
     "sphinx_design",
     "sphinx_sitemap",
 ]
+
+ookcite_collections = {"landfold": "DWWF4sclIj4O"}
+ookcite_cache_dir = str(Path(__file__).resolve().parents[1] / "target" / "ookcite")
+ookcite_strict = True
+ookcite_timeout = 25.0
 
 source_suffix = {".rst": "restructuredtext"}
 templates_path = ["_templates"]

@@ -1,0 +1,93 @@
+#+TITLE: Where do the 64 minima go?
+
+The energy of a quenched cluster does not depend on the two coordinates
+used to display it. Its neighbours on the page do. Hold the 64 structures
+fixed and change the distance between structures. Follow the star and the
+diamond across the maps. The gap stays at 0.67605 ε.
+
+#+begin_export rst
+.. figure:: /_figures/landfold/minima/pair_energy_gp-web.png
+   :alt: The low-energy FCC star and the red icosahedral diamond are both far from the dense middle cluster. The entire rectangle shows the GP mean.
+   :target: https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/894492e808e1a9bd4c1cbef15db7fb6f675a0a17/landfold/minima/pair_energy_gp.pdf
+
+   The star marks the lowest sampled energy. The diamond locates the icosahedral reference. Both shapes identify the same structures on the ranked energy curve.
+#+end_export
+
+[[https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/894492e808e1a9bd4c1cbef15db7fb6f675a0a17/landfold/minima/pair_energy_gp.pdf][Gaussian process, PDF]] · [[https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/894492e808e1a9bd4c1cbef15db7fb6f675a0a17/landfold/minima/pair_energy_idw.pdf][Inverse distance weighting, PDF]]
+
+* Quench two families of structures
+
+Use the release executable from [[file:getting-started.org][Getting started]].
+Run the following commands at the root of the repository. The
+[[file:../../examples/lj38-book/quench.py][quench script]] starts with the two reference geometries and distorts
+them with a seeded sequence of displacements. Each row of =book.min=
+contains an energy and the 114 Cartesian coordinates in reduced units.
+
+#+begin_src bash
+export LANDFOLD="$PWD/target/release/landfold"
+export OUT="$PWD/build/lj38"
+export MIN="$OUT/book.min"
+uv run --script examples/lj38-book/quench.py --out "$MIN" \
+    --seed 27 --count 64 --curvatures "$OUT/curvatures.dat"
+#+end_src
+
+The optional curvature check differentiates the analytic gradient by
+central differences. The six modes for translation and rotation have
+magnitudes below 0.000001 in this run. The lowest of the other 108
+curvatures is 0.505 in reduced units. Each row of =curvatures.dat=
+contains the 114 eigenvalues for one structure.
+
+* Change the descriptor
+
+The [[file:../../examples/lj38-book/run.sh][driver]] embeds 20 landmarks and projects the full set onto their plane.
+The =pair= run sorts the 703 pair distances of each structure. The =soap=
+option here denotes the radial and angular histogram in this example.
+Both commands write a full-resolution PNG, a smaller web image and a PDF
+for each interpolation method.
+
+#+begin_src bash
+NLAND=20 KIND=pair METHOD=both bash examples/lj38-book/run.sh
+NLAND=20 KIND=soap METHOD=both bash examples/lj38-book/run.sh
+#+end_src
+
+#+begin_export rst
+.. figure:: /_figures/landfold/minima/soap_energy_gp-web.png
+   :alt: Two reference structures lie almost on top of each other along the first coordinate and separate along the second.
+   :target: https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/894492e808e1a9bd4c1cbef15db7fb6f675a0a17/landfold/minima/soap_energy_gp.pdf
+
+   The 24 radial and angular bins replace the 703 sorted distances. A prediction below the lowest sample in the colour key is an extrapolation, not a discovery of a lower minimum.
+#+end_export
+
+[[https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/894492e808e1a9bd4c1cbef15db7fb6f675a0a17/landfold/minima/soap_energy_gp.pdf][Gaussian process, PDF]] · [[https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/894492e808e1a9bd4c1cbef15db7fb6f675a0a17/landfold/minima/soap_energy_idw.pdf][Inverse distance weighting, PDF]]
+
+Open =pair_energy_gp.pdf= and =soap_energy_gp.pdf= in the output
+directory. The dots show measured energies. The map shows a Gaussian
+process mean on the whole grid. Its inverse multiquadric kernel uses the
+median distance to the fourth distinct neighbour as its length. The
+nugget is 0.0025 times the prior variance. The lines show 5%, 50% and
+95% of the prior variance wherever the field crosses each level.
+
+The =idw= files instead use the six nearest distinct sites. Inverse
+distance weighting supplies no predictive variance. Counting the 64
+quenches gives no equilibrium weights, so use a sampled trajectory for
+the [[file:getting-started.org][free energy and committor maps]].
+
+* What happens if energy influences the layout?
+
+The pair calculation also produces =sheap_gp.pdf= when it recognises
+both LJ38 references. The placement takes inspiration from
+[[https://doi.org/10.1103/PhysRevX.11.041026][Shires and Pickard]]. It includes the energies in its objective.
+
+#+begin_export rst
+.. figure:: /_figures/landfold/minima/sheap_gp-web.png
+   :alt: An energy-guided placement puts the two reference structures at the bottom of two arms.
+   :target: https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/894492e808e1a9bd4c1cbef15db7fb6f675a0a17/landfold/minima/sheap_gp.pdf
+
+   Energies enter this layout directly. Their separation here cannot establish the existence of two funnels independently.
+#+end_export
+
+[[https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/894492e808e1a9bd4c1cbef15db7fb6f675a0a17/landfold/minima/sheap_gp.pdf][Gaussian process, PDF]] · [[https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/894492e808e1a9bd4c1cbef15db7fb6f675a0a17/landfold/minima/sheap_idw.pdf][Inverse distance weighting, PDF]]
+
+The input geometries are adapted from [[https://github.com/lab-cosmo/sampling-tutorial/tree/bf9b1018215102021847ffb374706defbbe0c16e/ex5][Michele Ceriotti's exercise 5]].
+The illustrations are available under [[https://creativecommons.org/licenses/by-sa/4.0/][CC BY-SA 4.0]].
+[[file:references.org][Find the papers and download the references]].
