@@ -12,7 +12,7 @@ from pathlib import Path
 
 import numpy as np
 from scipy.optimize import minimize
-from scipy.spatial.distance import pdist
+from scipy.spatial.distance import pdist, squareform
 
 I, J = np.triu_indices(38, 1)
 
@@ -52,9 +52,20 @@ def minima(count, seed):
     for trial in range(10 * count):
         start = starts[trial % len(starts)].copy()
         if trial >= len(starts):
-            start += rng.normal(0, 0.13, size=start.shape)
+            # Reject close contacts before evaluating the steep repulsive core.
+            for _ in range(512):
+                displaced = start + rng.normal(0, 0.28, size=start.shape)
+                if pdist(displaced).min() > 0.54:
+                    start = displaced
+                    break
+            else:
+                continue
         energy, xyz = quench(start)
-        signature = np.sort(pdist(xyz))
+        pairs = pdist(xyz)
+        # A detached atom can have negligible force far from its neighbours.
+        if (squareform(pairs) < 1.5).sum(axis=0).min() < 2:
+            continue
+        signature = np.sort(pairs)
         if any(np.linalg.norm(signature - other) < 1e-4 for other in signatures):
             continue
         signatures.append(signature)
