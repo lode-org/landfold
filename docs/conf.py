@@ -31,6 +31,7 @@ html_show_sourcelink = False
 sitemap_url_scheme = "{link}"
 
 html_theme_options = {
+    "show_ai_links": False,
     "github_url": "https://github.com/lode-org/landfold",
     "accent_color": "teal",
     "dark_code": True,

@@ -1,56 +1,97 @@
-"""Check links to HTML fragments and static files in a built manual."""
+"""Verify the links, media and visible markup of a built Sphinx manual."""
+
+from __future__ import annotations
+
+import re
+import sys
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
+
+# Skip literal examples, including documentation about writing the manual.
+LITERAL = {"code", "pre", "script", "style", "svg", "math", "noscript"}
+MARKUP = re.compile(
+    r"#\+(?:begin|end|options|caption|attr|name|title|include|author|toc|html|property)"
+    r"|@@(?:rst|html|md):|(?:^|\s)\.\. [a-z][\w:-]*::"
+    r"|:(?:py:)?(?:ref|doc|meth|data|attr|mod|class|func|download|term|exc|obj|const|code|command|math):[\x60\u2018]"
+    r"|\[\[(?:https?:|file:|#)|\]\[[^]]{1,100}\]\]|(?:^|\s)\*{2}[^ *][^*]{1,120}\*{2}"
+    r"|(?<!\w)=[A-Za-z][A-Za-z0-9._()/:-]+=($|[\s.,)?:])|(?:^|\s)~[A-Za-z][\w./()_-]+~"
+    r"|(?<!\\)\[.{1,140}\]\((?:https?://|[^ ]+\.html|[^ ]+\.org|[^ ]+\.md)|\x60\x60\x60",
+    re.IGNORECASE,
+)
 
 
 class Document(HTMLParser):
     def __init__(self, path):
         super().__init__()
         self.ids = set()
-        self.links = []
+        self.links = set()
+        self.issues = []
+        self.depth = 0
         self.feed(path.read_text(encoding="utf-8"))
         self.close()
 
     def handle_starttag(self, tag, attrs):
         values = dict(attrs)
+        if tag in LITERAL:
+            self.depth += 1
         if values.get("id"):
             self.ids.add(values["id"])
         if tag == "a" and values.get("name"):
             self.ids.add(values["name"])
-        attribute = {"a": "href", "link": "href", "script": "src", "img": "src"}.get(tag)
-        if attribute and values.get(attribute):
-            self.links.append(values[attribute])
+        for attr in ("href", "src", "poster"):
+            if values.get(attr):
+                self.links.add(values[attr])
+
+    def handle_endtag(self, tag):
+        if tag in LITERAL:
+            self.depth -= 1
+
+    def handle_data(self, data):
+        if not self.depth and (match := MARKUP.search(data)):
+            excerpt = data[match.start() : match.end() + 50].strip().splitlines()[0]
+            self.issues.append(f"line {self.getpos()[0]}: exposed markup {excerpt!r}")
+
+
+def local_target(root, page, path):
+    if not path:
+        return page
+    target = (
+        root / path.lstrip("/") if path.startswith("/") else page.parent / path
+    ).resolve()
+    if target.is_dir():
+        return target / "index.html"
+    return target
 
 
 def check_links(root):
     root = Path(root).resolve()
+    if not (root / "index.html").is_file():
+        message = f"Missing home page in {root}"
+        raise SystemExit(message)
     documents = {path: Document(path) for path in root.rglob("*.html")}
-    errors = []
+    errors = set()
     for page, document in documents.items():
+        name = page.relative_to(root)
+        errors.update(f"{name}: {issue}" for issue in document.issues)
         for href in document.links:
             url = urlsplit(href)
             if url.scheme or url.netloc:
                 continue
-            path = unquote(url.path)
-            target = page
-            if path:
-                target = (
-                    root / path.lstrip("/") if path.startswith("/") else page.parent / path
-                ).resolve()
-                if target.is_dir():
-                    target = target / "index.html"
+            target = local_target(root, page, unquote(url.path))
             fragment = unquote(url.fragment)
             if not target.is_relative_to(root) or not target.is_file():
-                errors.append(f"{page.relative_to(root)}: missing file for {href}")
-            elif fragment and target in documents and fragment not in documents[target].ids:
-                errors.append(f"{page.relative_to(root)}: missing anchor for {href}")
+                errors.add(f"{name}: missing file for {href}")
+            elif (
+                fragment and target in documents and fragment not in documents[target].ids
+            ):
+                errors.add(f"{name}: missing anchor for {href}")
     if errors:
-        raise SystemExit("\n".join(sorted(set(errors))))
-    print(f"Verified local files and anchors in {len(documents)} HTML pages.")
+        raise SystemExit("\n".join(sorted(errors)))
+    sys.stdout.write(
+        f"Verified files, anchors and markup in {len(documents)} HTML pages.\n"
+    )
 
 
 if __name__ == "__main__":
-    import sys
-
     check_links(sys.argv[1])
