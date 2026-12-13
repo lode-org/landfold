@@ -4,6 +4,28 @@
 #+DESCRIPTION: Ceriotti COSMO course LJ38 map, CC-BY-SA 4.0
 #+STATUS: Active
 
+* Read the map
+
+[[https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/4740b4a3921758074a13d8523db37c617e340133/landfold/lj38_committor-web.png]]
+
+The left cluster mostly reaches basin A first. The dense patch on the
+right mostly reaches B. Each cell shows the mean of column 2 in
+=ts.all=, the measured committor. A cell average of 0.5 can also arise
+from a mixture of frames close to 0 and 1. Only 68 of the 3451 individual
+frames have committors between 0.4 and 0.6 inclusive.
+
+[[https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/4740b4a3921758074a13d8523db37c617e340133/landfold/lj38_fes-web.png]]
+
+Colour here gives the cost of observing a cell relative to the most
+populated cell in this sample. Of 6400 cells, 1208 contain observations.
+The sample is selected, so counts alone cannot determine equilibrium
+free energies or transition rates. Blank cells have no data.
+
+Each number locates a separate reference structure. Its bars show
+Gaussian-weighted counts for coordination numbers 4 through 13,
+using the switching distances and width in =input.cv=. The bars overlap
+in coordination space, so their heights need not sum to 38.
+
 * Source
 
 Course: Statistical methods in atomistic computer simulations
@@ -22,11 +44,9 @@ minima.
 The public zip and =lab-cosmo/sampling-tutorial= ship =ts.all= (the
 exercise 5.5 transition-state ensemble, 3451 frames). They do not ship
 =out.all=, the long MD used for the JCTC 2013 landscape
-(Ceriotti, Tribello, Parrinello, DOI 10.1021/ct3010563). The composed
-figure is therefore a Gaussian KDE of the TSE embedding, drawn in that
-paper's panel class (connected F/eps blob, colorbar 0-2, structures
-on the map with leader lines, integer CN 3-12 bars). It is not a
-reconstruction of the missing =out.all= sample.
+(Ceriotti, Tribello, Parrinello, DOI 10.1021/ct3010563). Both figures use the available =ts.all= sample.
+The two maps and their structural insets adapt the course data under
+[[https://creativecommons.org/licenses/by-sa/4.0/][CC BY-SA 4.0]].
 
 Exercise 5 parameters (verbatim):
 
@@ -45,6 +65,10 @@ landfold fes --input out/ts.proj --nx 80 --ny 80 --kt 0.168 \
 
 * Run
 
+[[https://huggingface.co/datasets/HaoZeke/plot-docs/tree/4740b4a3921758074a13d8523db37c617e340133/landfold][Download the published figures]] to compare with your run.
+The [[https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/4740b4a3921758074a13d8523db37c617e340133/SHA256SUMS][checksum list]] covers the previews and printable files.
+
+
 #+begin_src sh
 # Requires uv and a release build of landfold on PATH.
 ./run.sh
@@ -56,9 +80,11 @@ Both =embed -w= and =project -w= read that column.
 The sample itself has ten coordinates per row.
 The =--csv-metadata= flag records the schema and thermal scale for
 =chemparseplot.parse.landfold.load_fes_csv=.
-The PNG is a smoothed view of the transition-state sample.
-The CSV retains the original grid and its empty bins.
-Rendering uses separate XYZ copies in =out/=, with Ar as a visual proxy for LJ sites.
+The PNG, SVG and PDF files show the original grid with its empty bins.
+=out/allrefs.proj= uses the same weighted landmarks, transfer functions
+and refinement settings as =out/ts.proj=. The four structures share a
+common viewing width. Separate xyzrender previews in =out/= use Ar as a
+drawing proxy for the Lennard-Jones sites and hide all bonds.
 
 * Structure fingerprint of minima
 

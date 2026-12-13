@@ -1,16 +1,35 @@
 # landfold
 
-**landfold**: Landscape And Nonlinear Distance Folding Onto Low
-Dimensions. MIT.
+Map high-dimensional structures onto a plane, project new configurations
+onto that same map and see which measurements separate them.
 
-The transfer function and stress follow Ceriotti, Tribello and
+![Measured probability of reaching basin B across 3,451 LJ38 frames, with four cluster structures and their coordination fingerprints](https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/4740b4a3921758074a13d8523db37c617e340133/landfold/lj38_committor-web.png)
+
+The compact red region contains frames likely to reach basin B first.
+Blue cells favour A. The numbered structures are independent projections.
+The [companion density map](https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/4740b4a3921758074a13d8523db37c617e340133/landfold/lj38_fes-web.png) shows how
+the sample density varies across the occupied cells.
+
+## Reproduce this figure
+
+With Rust and [uv](https://docs.astral.sh/uv/) installed, run these commands
+from the repository root. The [LJ38 example](examples/cosmo-lj38/README.org)
+includes the data and writes PNG, PDF, SVG and the underlying grid to
+`examples/cosmo-lj38/out/`.
+
+```sh
+cargo build --release --locked --bin landfold
+bash examples/cosmo-lj38/run.sh
+```
+
+[Download the printable figures](https://huggingface.co/datasets/HaoZeke/plot-docs/tree/4740b4a3921758074a13d8523db37c617e340133/landfold) in PDF, PNG or SVG.
+The example adapts M. Ceriotti's EPFL COSMO exercise 5 under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+Landfold (Landscape And Nonlinear Distance Folding Onto Low Dimensions)
+implements sketch-map following Ceriotti, Tribello and
 Parrinello, *PNAS* **2011**,
 [10.1073/pnas.1108486108](https://doi.org/10.1073/pnas.1108486108).
 Each published kernel cites its paper in rustdoc.
-
-<p align="center">
-  <img src="branding/logo/landfold-logo-light.svg" width="360" alt="landfold">
-</p>
 
 ## CLI
 
