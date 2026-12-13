@@ -74,6 +74,14 @@ distance weighting supplies no predictive variance. Counting the 64
 quenches gives no equilibrium weights, so use a sampled trajectory for
 the [[file:getting-started.org][free energy and committor maps]].
 
+The automatic setting uses both fits through 512 input rows and
+inverse distance weighting alone for larger tables. Set ~METHOD=gp~
+or ~METHOD=both~ to request the dense Gaussian process explicitly.
+Coincident sites share their mean energy. For N distinct sites the
+factorization takes order N³ work and N² storage. One 4096 by 4096
+matrix of double precision values requires 128 MiB. The plotter
+evaluates the full grid in blocks.
+
 * What happens if energy influences the layout?
 
 The pair calculation also produces =sheap_gp.pdf= when it recognises

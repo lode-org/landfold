@@ -71,8 +71,6 @@ def predict(xy, energy, query, method="gp", *, length=None, noise=0.0025):
         weights[:, 0] = 1
         return (weights * z[idx]).sum(axis=1) / weights.sum(axis=1), None, None
 
-    if count > 512:
-        raise ValueError("use --method idw or select up to 512 sites for the dense GP")
     if length is None:
         local = tree.query(points, k=min(count, 5))[0]
         length = float(np.median(local[:, -1]))
@@ -89,8 +87,10 @@ def predict(xy, energy, query, method="gp", *, length=None, noise=0.0025):
     weights = cho_solve((factor, True), z - mean)
     field = np.empty(len(query))
     variance = np.empty_like(field)
-    for begin in range(0, len(query), 4096):
-        block = slice(begin, begin + 4096)
+    # Each query matrix uses at most 16 MiB, or a single column for larger fits.
+    batch = max(1, min(4096, (16 * 1024**2) // (count * gram.itemsize)))
+    for begin in range(0, len(query), batch):
+        block = slice(begin, begin + batch)
         k = kernel(query[block])
         field[block] = mean + weights @ k
         basis = solve_triangular(factor, k, lower=True)
@@ -246,7 +246,8 @@ def render_maps(xy, energy, path, title, *, method, gm=None, ico=None, length=No
 
 def add_method(parser):
     parser.add_argument("--method", choices=("idw", "gp", "both", "auto"), default="idw",
-                        help="auto includes a dense GP for up to 512 rows")
+                        help="auto includes a dense GP for up to 512 rows. "
+                             "Explicit gp and both use quadratic memory in distinct sites.")
     parser.add_argument("--length", type=float, help="GP correlation length in map units")
 
 

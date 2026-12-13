@@ -70,8 +70,15 @@ Set =MIN= to a whitespace-separated table with the energy and 3N
 coordinates per row, =NATOMS= to N and =NLAND= to the number of
 landmarks. Lines starting with =#= are comments. The median positive
 distance between descriptor vectors sets the scale of the asinh
-transformation. Above 512 rows ~METHOD=auto~ draws the inverse
-distance plot alone. Use ~METHOD=both~ to request both fits.
+transformation.
+
+The automatic setting uses both fits through 512 input rows and
+inverse distance weighting alone for larger tables. Set ~METHOD=gp~
+or ~METHOD=both~ to request the dense Gaussian process explicitly.
+Coincident sites share their mean energy. For N distinct sites the
+factorization takes order N³ work and N² storage. One 4096 by 4096
+matrix of double precision values requires 128 MiB. The plotter
+evaluates the full grid in blocks.
 
 * What happens if energy influences the layout?
 
