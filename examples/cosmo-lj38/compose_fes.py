@@ -73,8 +73,8 @@ def pin(surface, x, y, letter):
 def structure(fig, i, fingerprint):
     """Draw all structures at one physical scale and use shared ordinate limits."""
     left = 0.529 + (i % 2) * 0.232
-    top = 0.793 - (i // 2) * 0.334
-    pin(fig, left + 0.010, top, "ABCD"[i])
+    top = 0.804 - (i // 2) * 0.334
+    pin(fig, left + 0.010, top, "1234"[i])
     fig.text(left + 0.029, top, LABELS[i], va="center", weight="bold", fontsize=13)
     xyz = np.loadtxt(ROOT / SITES[i], skiprows=2, usecols=(1, 2, 3))
     if xyz.shape != (38, 3):
@@ -82,7 +82,8 @@ def structure(fig, i, fingerprint):
     ax = fig.add_axes([left - 0.012, top - 0.231, 0.121, 0.198])
     ax.set_axis_off()
     ax.imshow(render_spheres(xyz, width=5.8, size=520, radii=0.535, colors="#63b9c3"))
-    bars = fig.add_axes([left + 0.120, top - 0.202, 0.086, 0.151])
+    bars = fig.add_axes([left + 0.117, top - 0.202, 0.086, 0.151])
+    bars.set_facecolor(PAPER)
     bars.bar(np.arange(4, 14), fingerprint, color=TEAL, width=0.74, zorder=2)
     bars.set(xticks=[4, 7, 10, 13], yticks=[0, 12, 24], ylim=(0, 25), xlim=(3.4, 13.6))
     bars.tick_params(labelsize=9, length=0, pad=4)
@@ -115,13 +116,13 @@ def draw(committor=False):
         detail = f"{np.count_nonzero(count):,} occupied cells   /   kT = {grid.kt:g} ε"
 
     fig = plt.figure(figsize=(15, 9.2), facecolor=PAPER)
-    fig.text(0.048, 0.948, "LJ38     /     TRANSITION-STATE ENSEMBLE", color=TEAL,
+    fig.text(0.048, 0.948, "LENNARD–JONES 38     /     TRANSITION-STATE ENSEMBLE", color=TEAL,
              weight="bold", fontsize=11)
     fig.text(0.958, 0.948, f"SKETCH-MAP     /     {len(pb):,} FRAMES", ha="right",
              color=TEAL, weight="bold", fontsize=11)
     fig.text(0.046, 0.878, title, size=29, family="DejaVu Serif")
     rule(fig, 0.048, 0.958, 0.848)
-    fig.text(0.048, 0.809, question, weight="bold", fontsize=14)
+    fig.text(0.048, 0.804, question, va="center", weight="bold", fontsize=14)
     ax = fig.add_axes([0.048, 0.187, 0.433, 0.596], facecolor=PAPER)
     cmap = LinearSegmentedColormap.from_list("sample", palette)
     mesh = ax.pcolormesh(ex, ey, np.ma.masked_invalid(values), cmap=cmap,
@@ -133,7 +134,7 @@ def draw(committor=False):
     ax.grid(color="#e1e9e6", lw=0.75)
     ax.spines[:].set_visible(False)
     ax.tick_params(length=0, pad=4, labelsize=10)
-    for letter, (x, y) in zip("ABCD", refs, strict=True):
+    for letter, (x, y) in zip("1234", refs, strict=True):
         pin(ax, x, y, letter)
 
     cax = fig.add_axes([0.062, 0.092, 0.219, 0.016])
@@ -146,7 +147,7 @@ def draw(committor=False):
     rule(fig, 0.529, 0.958, 0.502)
     rule(fig, 0.529, 0.958, 0.155)
     fig.text(0.529, 0.113, detail, size=12, weight="bold")
-    fig.text(0.529, 0.077, "Blank cells have no observations. Letters mark independent projections.",
+    fig.text(0.529, 0.077, "Blank cells have no observations. Numbers mark independent projections.",
              size=10, color=TEXT)
     fig.text(0.048, 0.022,
              "Data adapted from M. Ceriotti, EPFL COSMO  ·  Statistical methods in atomistic computer simulations, exercise 5  ·  CC BY-SA 4.0",
