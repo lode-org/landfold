@@ -128,7 +128,9 @@ def paint(xy, energy, path, title, *, method, gm=None, ico=None, length=None):
     w, h = map_width + 4.63, 7.68
     right = map_width + 1.58
     plt.rcParams.update({
-        "font.family": ("Atkinson Hyperlegible Next" if "Atkinson Hyperlegible Next" in font_manager.get_font_names() else "DejaVu Sans"),
+        "font.family": (["Atkinson Hyperlegible Next", "DejaVu Sans"]
+                        if "Atkinson Hyperlegible Next" in font_manager.get_font_names()
+                        else ["DejaVu Sans"]),
         "text.color": ink, "axes.labelcolor": ink, "axes.edgecolor": muted,
         "xtick.color": muted, "ytick.color": muted, "pdf.fonttype": 42,
     })
@@ -164,7 +166,7 @@ def paint(xy, energy, path, title, *, method, gm=None, ico=None, length=None):
                 linewidths=0.8, edgecolors="white", zorder=4)
     ax.scatter(*xy.T, c=z, **dots)
     bar = fig.colorbar(heat, cax=panel(0.77, 0.69, map_width, 0.13), orientation="horizontal")
-    bar.set_label("Energy above the lowest sample  /  ε", size=10)
+    bar.set_label(r"Energy above the lowest sample  /  $\varepsilon$", size=10)
     bar.ax.tick_params(labelsize=9, length=3)
     bar.outline.set_visible(False)
 
@@ -180,20 +182,21 @@ def paint(xy, energy, path, title, *, method, gm=None, ico=None, length=None):
     strip.margins(x=0.1, y=0.14)
     strip.tick_params(labelsize=9)
     strip.set_xlabel("Rank by energy", fontsize=10)
-    label(right, 5.94, "Sampled energy  /  ε", 13, weight="bold")
+    label(right, 5.94, r"Sampled energy  /  $\varepsilon$", 13, weight="bold")
     markers = [(gm, "*", "#ffae24", "Lowest sample")]
     if ico is not None and ico != gm:
         markers.append((ico, "D", "#ef6374", "Icosahedral basin"))
     for j, (index, marker, colour, name) in enumerate(markers):
         for plot, loc in [(ax, xy[index]), (strip, (rank[index], z[index]))]:
-            plot.scatter(*loc, s=196 if marker == "*" else 77, marker=marker,
+            size = 210 if marker == "*" else 92
+            plot.scatter(*loc, s=size if plot is ax else size * 0.30, marker=marker,
                          edgecolor=ink, lw=1, facecolor=colour, zorder=6)
         height = 3.0 - j * 0.76
         fig.add_artist(Line2D([right / w], [height / h], transform=fig.transFigure,
                               ls="none", marker=marker, ms=13 if marker == "*" else 8,
                               mec=ink, mfc=colour))
         label(right + 0.2, height - 0.05, name, 12, weight="bold")
-        label(right + 0.2, height - 0.32, f"E = {energy[index]:.5f} ε", 11, color=muted)
+        label(right + 0.2, height - 0.32, rf"E = {energy[index]:.5f} $\varepsilon$", 11, color=muted)
     if keys:
         label(right, 1.28, "Relative variance", 12, weight="bold")
         fig.legend(handles=keys, loc="upper left", bbox_to_anchor=(right / w, 1.16 / h),
@@ -220,13 +223,19 @@ def reference_match(frame, name):
 
 
 def reference_index(frames):
-    return next((i for i, frame in enumerate(frames) if reference_match(frame, "ico")), None)
+    source = ROOT / "examples" / "cosmo-lj38" / "lj38_ico.xyz"
+    ref = np.loadtxt(source, skiprows=2, usecols=(1, 2, 3))
+    distances = np.sort(pdist(ref))
+    return next((i for i, frame in enumerate(frames)
+                 if np.allclose(np.sort(pdist(frame)), distances, rtol=5e-4)), None)
 
 
 def render_maps(xy, energy, path, title, *, method, gm=None, ico=None, length=None):
     if method == "auto":
         method = "both" if len(energy) <= 512 else "idw"
     if method == "both":
+        if path.stem.endswith("_gp"):
+            path = path.with_name(path.stem.removesuffix("_gp") + "_idw" + path.suffix)
         prefix = path.stem.removesuffix("_idw")
         paint(xy, energy, path, title, method="idw", gm=gm, ico=ico)
         path = path.with_name(prefix + "_gp" + path.suffix)
@@ -268,6 +277,7 @@ def main() -> None:
         from min_to_hist import load_book
 
         _, frames = load_book(args.book, 38)
+        args.title = f"LJ38   /   {args.title}"
         if len(frames) != len(energy):
             ap.error("the coordinate book and the energy column must have the same rows")
         ico = reference_index(frames) if ico is None else ico

@@ -108,7 +108,7 @@ def main() -> None:
         type=int,
         default=int(os.environ.get("NATOMS", "38")),
     )
-    ap.add_argument("--title", default="An energy-guided layout")
+    ap.add_argument("--title", default="LJ38   /   Energy-guided layout")
     add_method(ap)
     ap.add_argument(
         "--when-applicable", action="store_true",
