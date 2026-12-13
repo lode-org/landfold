@@ -27,7 +27,7 @@ bash examples/cosmo-lj38/run.sh
 ```
 
 [Download the printable figures](https://huggingface.co/datasets/HaoZeke/plot-docs/tree/4740b4a3921758074a13d8523db37c617e340133/landfold) in PDF, PNG or SVG.
-The example adapts M. Ceriotti's EPFL COSMO exercise 5 under
+The example adapts [M. Ceriotti's exercise 5](https://github.com/lab-cosmo/sampling-tutorial/tree/bf9b1018215102021847ffb374706defbbe0c16e/ex5) under
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 Landfold (Landscape And Nonlinear Distance Folding Onto Low Dimensions)
 implements sketch-map following Ceriotti, Tribello and

@@ -150,7 +150,7 @@ def draw(committor=False):
     fig.text(0.529, 0.077, "Blank cells have no observations. Numbers mark independent projections.",
              size=10, color=TEXT)
     fig.text(0.048, 0.022,
-             "Data adapted from M. Ceriotti, EPFL COSMO  ·  Statistical methods in atomistic computer simulations, exercise 5  ·  CC BY-SA 4.0",
+             "Data adapted from Michele Ceriotti  ·  Statistical methods in atomistic computer simulations, exercise 5  ·  CC BY-SA 4.0",
              color=TEXT, size=9)
     name = "lj38_committor" if committor else "lj38_fes"
     try:

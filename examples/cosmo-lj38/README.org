@@ -29,8 +29,7 @@ in coordination space, so their heights need not sum to 38.
 * Source
 
 Course: Statistical methods in atomistic computer simulations
-(Ceriotti, EPFL COSMO).
-https://www.epfl.ch/labs/cosmo/index-html/teaching/page-110059-en-html/
+(Michele Ceriotti). [[https://github.com/lab-cosmo/sampling-tutorial/tree/bf9b1018215102021847ffb374706defbbe0c16e/ex5][Exercise 5 data and instructions]].
 
 Materials: =sampling_atomistic_simulations-exercises.zip= (2019-11).
 License: Creative Commons Attribution-ShareAlike 4.0.
