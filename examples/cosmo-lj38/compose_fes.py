@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["matplotlib>=3.8", "numpy>=1.26", "pillow>=10"]
+# ///
 """
 Compose the LJ38 teaching figure in the JCTC 2013 panel class
 (Ceriotti, Tribello, Parrinello, J. Chem. Theory Comput. 9, 1521 (2013),
@@ -305,7 +309,6 @@ def main():
     finite = int(np.isfinite(fes).sum())
     fig.savefig(OUT / "lj38_fes.png", dpi=170, facecolor="white")
     fig.savefig(OUT / "lj38_fes.svg", facecolor="white")
-    fig.savefig(ROOT / "lj38_fes.png", dpi=170, facecolor="white")
     print("wrote", ROOT / "lj38_fes.png")
     print(f"fes finite cells {finite}/{fes.size}; cn ticks {ticks[0]}-{ticks[-1]}")
 

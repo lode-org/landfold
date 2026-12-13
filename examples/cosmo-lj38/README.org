@@ -46,10 +46,19 @@ landfold fes --input out/ts.proj --nx 80 --ny 80 --kt 0.168 \
 * Run
 
 #+begin_src sh
-# remote builder, release landfold on PATH
+# Requires uv and a release build of landfold on PATH.
 ./run.sh
-# compose_fes.py writes out/lj38_fes.png and lj38_fes.png
+# The grid, PNG and SVG figures are under out/.
 #+end_src
+
+Each landmark carries a weight in its last column.
+Both =embed -w= and =project -w= read that column.
+The sample itself has ten coordinates per row.
+The =--csv-metadata= flag records the schema and thermal scale for
+=chemparseplot.parse.landfold.load_fes_csv=.
+The PNG is a smoothed view of the transition-state sample.
+The CSV retains the original grid and its empty bins.
+Rendering uses separate XYZ copies in =out/=, with Ar as a visual proxy for LJ sites.
 
 * Structure fingerprint of minima
 

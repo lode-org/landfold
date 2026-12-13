@@ -39,32 +39,23 @@ fi
 "$LANDFOLD" embed -D 10 -d 2 -w --fun-hd ceriotti,5,8,1 --fun-ld ceriotti,5,2,2 \
   --preopt 40 < out/lj38.lm > out/lj38.ld
 
-"$LANDFOLD" project -D 10 -d 2 \
+"$LANDFOLD" project -D 10 -d 2 -w \
   --high-file out/lj38.lm --low-file out/lj38.ld \
   --fun-hd 5,8,1 --fun-ld 5,2,2 \
   --grid 12,11,41 --refine 3 \
   < ts.cv > out/ts.proj
 
-"$LANDFOLD" fes --input out/ts.proj --nx 80 --ny 80 --kt 0.168 \
+"$LANDFOLD" fes --input out/ts.proj --nx 80 --ny 80 --kt 0.168 --csv-metadata \
   --csv out/fes.csv --svg out/fes.svg
 
-# xyzrender wants real element symbols
-for f in lj38_fcc.xyz lj38_ico.xyz; do
-  [ -f "$f" ] && sed -i 's/^X /Ar /' "$f"
+# Keep the teaching coordinates untouched. Ar is a drawing proxy for LJ sites.
+for f in lj38_fcc.xyz lj38_ico.xyz lj38.17.xyz lj38.19.xyz lj38.xyz; do
+  [ -f "$f" ] || continue
+  sed 's/^X /Ar /' "$f" > "out/$f"
+  uv run --no-project --with 'xyzrender>=0.3.8' --with resvg-py \
+    xyzrender -t --orient -S 480 -a 0.95 --mol-color '#2a6f97' \
+    -o "out/${f%.xyz}.png" "out/$f"
 done
 
-if command -v xyzrender >/dev/null; then
-  for f in lj38_fcc.xyz lj38_ico.xyz lj38.17.xyz lj38.19.xyz lj38.xyz; do
-    [ -f "$f" ] || continue
-    xyzrender -t --orient -S 480 -a 0.95 --mol-color '#2a6f97' \
-      -o "out/${f%.xyz}.png" "$f"
-  done
-fi
-
-# JCTC 2013 panel class: filled FES, leader lines, CN 3-12. Needs the
-# projected TSE and xyzrender frames above. Teaching zip has no out.all.
-if command -v python3 >/dev/null; then
-  python3 "$ROOT/compose_fes.py"
-fi
-
+uv run --script "$ROOT/compose_fes.py"
 echo "wrote $ROOT/out"
