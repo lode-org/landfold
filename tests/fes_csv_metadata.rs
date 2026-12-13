@@ -260,10 +260,8 @@ fn parser_rejects_duplicate_recognized_metadata() {
     assert!(err.contains("duplicate"), "{err}");
     assert!(err.contains("landfold-schema"), "{err}");
 
-    let err = parse_fes_csv_header(&format!(
-        "{schema}\n{FES_CSV_SCHEMA_HEADER}nope\n"
-    ))
-    .unwrap_err();
+    let err =
+        parse_fes_csv_header(&format!("{schema}\n{FES_CSV_SCHEMA_HEADER}nope\n")).unwrap_err();
     assert!(err.contains("duplicate"), "{err}");
 
     let err = parse_fes_csv_header("# landfold-kt: 1.5\n# landfold-kt: 1.5\n").unwrap_err();
@@ -279,10 +277,8 @@ fn parser_rejects_duplicate_recognized_metadata() {
     assert!(err.contains("duplicate"), "{err}");
     assert!(err.contains("landfold-provenance"), "{err}");
 
-    let err = parse_fes_csv_header(&format!(
-        "{header}\n{FES_CSV_PROVENANCE_HEADER}not-json\n"
-    ))
-    .unwrap_err();
+    let err = parse_fes_csv_header(&format!("{header}\n{FES_CSV_PROVENANCE_HEADER}not-json\n"))
+        .unwrap_err();
     assert!(err.contains("duplicate"), "{err}");
 
     let ok = format!("# note\n# note\n{FES_CSV_KT_HEADER}2.5\n{schema}\n{header}\n");
@@ -366,12 +362,7 @@ fn cli_rejects_invalid_metadata_before_creating_csv() {
     let out = fes_output(
         &dir,
         Some("1"),
-        &[
-            "--provenance-json",
-            bad.to_str().unwrap(),
-            "--csv",
-            csv_arg,
-        ],
+        &["--provenance-json", bad.to_str().unwrap(), "--csv", csv_arg],
     );
     assert!(
         !out.status.success(),

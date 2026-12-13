@@ -333,7 +333,10 @@ impl Provenance {
         obj.insert("protocol_family".into(), json!(self.protocol_family));
         obj.insert("protocol_major".into(), json!(self.protocol_major));
         obj.insert("protocol_minor".into(), json!(self.protocol_minor));
-        obj.insert("abi_layout_revision".into(), json!(self.abi_layout_revision));
+        obj.insert(
+            "abi_layout_revision".into(),
+            json!(self.abi_layout_revision),
+        );
         obj.insert("abi_major".into(), json!(self.abi_major));
         obj.insert("abi_minor".into(), json!(self.abi_minor));
         obj.insert("dlpack_major".into(), json!(self.dlpack_major));

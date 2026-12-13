@@ -44,9 +44,7 @@ pub fn parse_fes_csv_header(text: &str) -> std::result::Result<FesCsvMetadata, S
             }
             let value = rest.trim();
             if value != FES_SCHEMA {
-                return Err(format!(
-                    "expected CSV schema {FES_SCHEMA}, got {value:?}"
-                ));
+                return Err(format!("expected CSV schema {FES_SCHEMA}, got {value:?}"));
             }
             schema = Some(value.to_owned());
         } else if let Some(rest) = line.strip_prefix(FES_CSV_KT_HEADER.trim_end()) {
@@ -769,16 +767,16 @@ impl FreeEnergy {
                 ));
             }
         }
-        let encoded_provenance = if let Some(prov) = provenance {
-            prov.validate().map_err(|msg| {
-                std::io::Error::new(std::io::ErrorKind::InvalidInput, msg)
-            })?;
-            Some(serde_json::to_string(&prov.to_json()).map_err(|e| {
-                std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string())
-            })?)
-        } else {
-            None
-        };
+        let encoded_provenance =
+            if let Some(prov) = provenance {
+                prov.validate()
+                    .map_err(|msg| std::io::Error::new(std::io::ErrorKind::InvalidInput, msg))?;
+                Some(serde_json::to_string(&prov.to_json()).map_err(|e| {
+                    std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string())
+                })?)
+            } else {
+                None
+            };
         writeln!(w, "{FES_CSV_SCHEMA_HEADER}{FES_SCHEMA}")?;
         if let Some(kt_val) = kt {
             writeln!(w, "{FES_CSV_KT_HEADER}{kt_val}")?;
@@ -803,11 +801,7 @@ impl FreeEnergy {
                         plus_zero(fv),
                         self.rho[(iy, ix)]
                     )?,
-                    None => writeln!(
-                        w,
-                        "{cx} {cy} nan {:.8e}",
-                        self.rho[(iy, ix)]
-                    )?,
+                    None => writeln!(w, "{cx} {cy} nan {:.8e}", self.rho[(iy, ix)])?,
                 }
             }
             writeln!(w)?;
@@ -981,9 +975,10 @@ fn validate_fes_kt(kt: f64) -> Result<()> {
 // Preserve the eight-place CSV representation unless it merges grid cells.
 fn csv_centers(centers: &Array1<f64>) -> Vec<String> {
     let labels: Vec<_> = centers.iter().map(|x| format!("{x:.8}")).collect();
-    if labels.windows(2).any(|p| {
-        p[0] == p[1] || (p[0] == "-0.00000000" && p[1] == "0.00000000")
-    }) {
+    if labels
+        .windows(2)
+        .any(|p| p[0] == p[1] || (p[0] == "-0.00000000" && p[1] == "0.00000000"))
+    {
         return centers.iter().map(|x| format!("{x:e}")).collect();
     }
     labels
