@@ -10,7 +10,8 @@ Blue cells favour A. The numbered structures are independent projections.
 The [companion density map](https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/8b9739e6946cd01ffa137db6d5064d98d557aee0/landfold/lj38_fes-web.png) shows how
 the sample density varies across the occupied cells.
 
-[Watch the two packings and the projection in motion](https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/8b9739e6946cd01ffa137db6d5064d98d557aee0/atlas/molecular-landscapes.mp4#t=7.5,22.5)
+[Watch the two packings and the projection in motion](https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/8b9739e6946cd01ffa137db6d5064d98d557aee0/atlas/molecular-landscapes.mp4#t=7.5,22.5),
+[watch the full film on Odysee](https://odysee.com/@rgvids/molecular-landscapes)
 or [download the plates](https://huggingface.co/datasets/HaoZeke/plot-docs/tree/8b9739e6946cd01ffa137db6d5064d98d557aee0/atlas).
 The film compares both structures on the same length scale.
 
