@@ -28,6 +28,8 @@ pub mod cg;
 pub mod chi_obj;
 pub mod decaf;
 pub mod error;
+#[cfg(feature = "rgdesc")]
+pub mod featurize;
 pub mod fieldgp;
 pub mod floor;
 pub mod gapsplit;

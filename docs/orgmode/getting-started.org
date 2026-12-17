@@ -206,3 +206,10 @@ through chemparseplot (=plot.landfold.plot_fes=):
 rgpycrumbs landfold plot-fes --input fes.csv --output fes.png \
     --kt 0.168 --fmax 2 --method grad_imq
 #+end_src
+
+* Trajectory featurization (=rgdesc= feature)
+
+Enable =--features rgdesc= to build =landfold::featurize= backed by
+=rgdesc-core= 0.1.0, computing periodic or open-boundary SOAP, ACE, pair, and
+Steinhardt feature matrices directly in Rust for DECAF, sketch-map, and PHATE
+embeddings.
