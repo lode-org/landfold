@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.0](https://github.com/lode-org/landfold/tree/v0.3.0) - 2026-12-16
+
+- Add optional trajectory featurization (`--features rgdesc`).
+  `landfold::featurize` computes periodic or open-boundary SOAP, ACE,
+  pair, and Steinhardt matrices with `rgdesc-core` 0.1.1 and can fit a
+  DECAF embedding from SOAP frames.
+- Lock that crate from crates.io so `--locked` builds resolve the feature.
+
 ## [0.2.0](https://github.com/lode-org/landfold/tree/v0.2.0) - 2026-12-13
 
 - Reproduce [six energy maps from 64 quenches](https://landfold.rgoswami.me/minima).
