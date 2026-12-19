@@ -62,7 +62,7 @@ pub(crate) fn validate_distance(distance: f64) -> Result<()> {
 
 // A bounded stack buffer avoids allocating for every pair of points.
 // Combining block lengths with hypot keeps the scale of the unsquared input.
-fn norm_of(deltas: impl Iterator<Item = f64>) -> f64 {
+pub(crate) fn norm_of(deltas: impl Iterator<Item = f64>) -> f64 {
     let mut block = [0.0; 64];
     let mut length = 0.0_f64;
     let mut used = 0;

@@ -131,7 +131,7 @@ pub fn minimize_highs(
     let n_atoms = pos.len() / d;
     let mut trial = pos.clone();
     for _ in 0..opts.maxiter {
-        let gnorm: f64 = ev.grad.iter().map(|g| g * g).sum::<f64>().sqrt();
+        let gnorm = crate::metric::norm_of(ev.grad.iter().copied());
         if gnorm < 1e-8 {
             break;
         }
