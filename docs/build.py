@@ -54,12 +54,20 @@ def _build_llms_full(out_dir: Path, base_url: str) -> str:
         for tag, attr in (("a", "href"), ("img", "src")):
             for element in article.select(f"{tag}[{attr}]"):
                 element[attr] = urljoin(url, element[attr])
+        # Pygments emits one span for each token. Flatten the spans before
+        # conversion so that spaces and indentation survive a copy and paste.
+        for code in article.select("code"):
+            code.string = code.get_text().replace("\xa0", " ")
         for pre in article.select("pre"):
             block = pre.find_parent(class_=re.compile(r"^highlight-"))
             if block:
                 lang = next(c[10:] for c in block["class"] if c.startswith("highlight-"))
+                code = soup.new_tag("code")
                 if lang != "default":
-                    pre["class"] = [lang]
+                    code["class"] = [f"language-{lang}"]
+                code.string = pre.get_text().replace("\xa0", " ")
+                pre.clear()
+                pre.append(code)
         markdown = subprocess.run(
             [
                 pypandoc.get_pandoc_path(),
@@ -72,6 +80,9 @@ def _build_llms_full(out_dir: Path, base_url: str) -> str:
             capture_output=True,
             check=True,
         ).stdout.strip()
+        for code in article.select("pre code"):
+            if code.get_text().strip() not in markdown:
+                raise ValueError(f"Code block altered in text export of {page}")
         parts.append(f"{markdown}\n\n[Read this page]({url})")
     return "\n\n---\n\n".join(parts) + "\n"
 
