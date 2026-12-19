@@ -7,6 +7,8 @@
   scale when the units of a trajectory change. Strided inputs work too.
 - Resolve symmetric sketch-map landmarks without collapsing a regular
   triangle to a single point.
+- Read trajectories with readcon-core 0.27.2. Build the optional Chemfiles
+  library from source with the host C++ toolchain.
 - Build with Rust 1.89 or newer. Exercise the optional descriptor, readcon,
   Chemfiles and HDF5 paths alongside the Python bindings.
 - Open the searchable references and the release statistics from the

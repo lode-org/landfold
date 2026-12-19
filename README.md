@@ -274,10 +274,11 @@ adapters also preserve stable per-atom chemical symbols in
 `FrameBatch::atom_symbols`.
 All frames in a trajectory must retain the same atom IDs, symbols, and count.
 
-This feature links the native Chemfiles library. On systems whose CMake
+This feature builds Chemfiles from source with the host C++ toolchain.
+It uses the same readcon import path as the Python wheels. If CMake
 version rejects Chemfiles' legacy minimum-version declaration, configure the
-native build with CMAKE_POLICY_VERSION_MINIMUM=3.5; the lean readcon
-feature does not require Chemfiles or CMake.
+native build with `CMAKE_POLICY_VERSION_MINIMUM=3.5`. The lean `readcon`
+feature works without Chemfiles or CMake.
 
 The adapter functions are also re-exported at the crate root when their
 feature is enabled, so `landfold::read_con_batch` and

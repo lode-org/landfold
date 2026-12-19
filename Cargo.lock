@@ -2017,8 +2017,8 @@ dependencies = [
 
 [[package]]
 name = "readcon-core"
-version = "0.26.0"
-source = "git+https://github.com/lode-org/readcon-core.git?tag=v0.26.0#379b66759dfb27e3b75ed2b7daad91e0fb73185e"
+version = "0.27.2"
+source = "git+https://github.com/lode-org/readcon-core.git?tag=v0.27.2#6c9adc21c546baef7029133c1e885099557ede15"
 dependencies = [
  "cc",
  "chemfiles",
