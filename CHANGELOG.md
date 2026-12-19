@@ -13,6 +13,9 @@
 - Use relative weights for mean shift. A sum larger than the floating-point
   range no longer changes the partition.
 - Use the scaled norm in rgsafemath-core 0.9 for the HiGHS gradient check.
+- Use scaled norms for the four LJ38 reference fingerprints, the largest
+  residual force and the separation between sorted pair spectra. The force
+  and duplicate cutoffs both stay at 0.0001 in reduced units.
 - Draw both LJ38 maps with the published chemparseplot package. Both
   scripts read the projected frames in place, so a change of labels or
   colours leaves the coordinates untouched.

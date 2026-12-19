@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=1.26", "rgsafemath>=0.9"]
+# ///
 """Rattle fcc and ico into local HD clouds (course n4..n13).
 
 ts.all is a TSE. The two minima are not in it. This writes HD rows

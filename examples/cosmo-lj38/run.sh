@@ -28,7 +28,7 @@ echo "using $LANDFOLD"
 mkdir -p out
 # Use the row order of the measured committors for both views.
 awk '{for(i=3;i<=12;i++) printf "%s ", $i; print ""}' ts.all > out/ts.cv
-uv run --no-project --with numpy python ../../scripts/lj38_refs.py
+uv run --script "$ROOT/../../scripts/lj38_refs.py"
 
 # 200 landmarks (exercise used 500 on a longer out.all)
 "$LANDFOLD" landmarks -D 10 -n 200 --seed 1 < out/ts.cv > out/lj38.lm

@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=1.26", "rgsafemath>=0.9"]
+# ///
 """n4..n13 of four reference structures (course coordination counts)."""
 
 from __future__ import annotations
@@ -6,6 +10,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import numpy as np
+from rgsafemath import blue_norm2_rows
 
 ROOT = Path(__file__).resolve().parents[1] / "examples" / "cosmo-lj38"
 
@@ -33,7 +38,7 @@ def nc_vector(pos: np.ndarray, sig: float = 0.5) -> np.ndarray:
     n = pos.shape[0]
     ci = np.zeros(n)
     for i in range(n):
-        d = np.linalg.norm(pos - pos[i], axis=1)
+        d = blue_norm2_rows(pos - pos[i])
         d[i] = 1e9
         ci[i] = float(switching(d).sum())
     vec = np.zeros(10)

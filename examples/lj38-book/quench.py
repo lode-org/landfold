@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["numpy>=1.26", "scipy>=1.11"]
+# dependencies = ["numpy>=1.26", "scipy>=1.11", "rgsafemath>=0.9"]
 # ///
 """Quench small distortions of the two supplied LJ38 structures in reduced units."""
 
@@ -11,6 +11,7 @@ import argparse
 from pathlib import Path
 
 import numpy as np
+from rgsafemath import blue_norm2, blue_norm2_rows
 from scipy.optimize import minimize
 from scipy.spatial.distance import pdist, squareform
 
@@ -34,7 +35,7 @@ def energy_gradient(flat):
 def quench(start):
     result = minimize(energy_gradient, start.ravel(), jac=True, method="L-BFGS-B",
                       options={"gtol": 1e-7, "ftol": 1e-15, "maxiter": 3000})
-    maximum = np.linalg.norm(result.jac.reshape(-1, 3), axis=1).max()
+    maximum = blue_norm2_rows(result.jac.reshape(-1, 3)).max()
     if not result.success or maximum > 1e-4:
         raise RuntimeError(f"unconverged cluster, max force {maximum:.3g}: {result.message}")
     xyz = result.x.reshape(-1, 3)
@@ -66,7 +67,7 @@ def minima(count, seed):
         if (squareform(pairs) < 1.5).sum(axis=0).min() < 2:
             continue
         signature = np.sort(pairs)
-        if any(np.linalg.norm(signature - other) < 1e-4 for other in signatures):
+        if any(blue_norm2(signature - other) < 1e-4 for other in signatures):
             continue
         signatures.append(signature)
         results.append(np.r_[energy, xyz.ravel()])
