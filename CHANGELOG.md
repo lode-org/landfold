@@ -35,6 +35,8 @@
 - Run the SOAP comparison with the installed executable and the tracked
   descriptor routines. Keep the projected coordinates for the energy
   scores. A requested illustration with a moved marker has its own file.
+- Restore the triangulated energy grid in the two-scale descriptor
+  script and preserve its support mask outside the convex hull.
 - Keep code samples and BibTeX entries intact in the plain text manual.
 
 ## [0.4.0](https://github.com/lode-org/landfold/tree/v0.4.0) - 2026-12-19

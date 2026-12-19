@@ -25,6 +25,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from rgsafemath import blue_norm2, blue_norm2_rows
 from matplotlib.colors import LinearSegmentedColormap
+from matplotlib.tri import LinearTriInterpolator, Triangulation
 
 SCRIPTS = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPTS))
@@ -373,7 +374,7 @@ def energy_grid(xy: np.ndarray, energy: np.ndarray, ngrid: int = 160, sigma: flo
     gy = np.linspace(ymin, ymax, ngrid)
     xx, yy = np.meshgrid(gx, gy)
     tri = Triangulation(pts[:, 0], pts[:, 1])
-    zz = np.asarray(LinearTriInterpolator(tri, vmin)(xx, yy), dtype=float)
+    zz = LinearTriInterpolator(tri, vmin)(xx, yy).filled(np.nan)
     finite = np.isfinite(zz)
     if finite.any() and sigma > 0:
         filled = np.where(finite, zz, float(np.nanmax(vmin)))
