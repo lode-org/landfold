@@ -34,6 +34,17 @@ impl AxisModel {
     }
 }
 
+fn dot(a: ArrayView1<f64>, b: ArrayView1<f64>) -> f64 {
+    if let (Some(x), Some(y)) = (a.as_slice(), b.as_slice()) {
+        return dot2(x, y);
+    }
+    let mut acc = Sum2::new();
+    for (&x, &y) in a.iter().zip(b) {
+        acc.add_prod(x, y);
+    }
+    acc.value()
+}
+
 // Form the displacement before the dot product. Two large projections
 // can round to the same value even when the displacement is resolvable.
 fn project_delta(x: ArrayView1<f64>, origin: ArrayView1<f64>, unit: ArrayView1<f64>) -> f64 {
@@ -122,10 +133,7 @@ pub fn axis_fit(
         let mut cov = DMatrix::<f64>::zeros(d, d);
         for p in 0..d {
             for q in 0..=p {
-                let v = dot2(
-                    r.row(p).as_slice().expect("contiguous residual"),
-                    r.row(q).as_slice().expect("contiguous residual"),
-                );
+                let v = dot(r.row(p), r.row(q));
                 cov[(p, q)] = v;
                 cov[(q, p)] = v;
             }
