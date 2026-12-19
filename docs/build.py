@@ -62,12 +62,17 @@ def _build_llms_full(out_dir: Path, base_url: str) -> str:
             block = pre.find_parent(class_=re.compile(r"^highlight-"))
             if block:
                 lang = next(c[10:] for c in block["class"] if c.startswith("highlight-"))
-                code = soup.new_tag("code")
-                if lang != "default":
-                    code["class"] = [f"language-{lang}"]
-                code.string = pre.get_text().replace("\xa0", " ")
-                pre.clear()
-                pre.append(code)
+            elif pre.find_parent(class_=["ookcite-card", "ookcite-bib-block"]):
+                lang = "bibtex"
+            else:
+                lang = "text"
+            # A language label makes Pandoc fence the block. Indented Markdown
+            # would put four extra spaces on every copied line of output.
+            code = soup.new_tag("code")
+            code["class"] = ["language-text" if lang == "default" else f"language-{lang}"]
+            code.string = pre.get_text().replace("\xa0", " ")
+            pre.clear()
+            pre.append(code)
         markdown = subprocess.run(
             [
                 pypandoc.get_pandoc_path(),
