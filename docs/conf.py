@@ -117,5 +117,20 @@ def _edit_org_source(app, pagename, templatename, context, doctree):
     context["edit_source_link"] = lambda filename: url
 
 
+def _keep_content_ids(app, doctree, docname):
+    """Keep permalinks on tables and equations inside Shibuya scroll containers."""
+    from docutils import nodes
+
+    for box in doctree.findall(nodes.container):
+        if len(box) != 1 or not box["ids"]:
+            continue
+        if not {"table-wrapper", "math-wrapper"}.intersection(box["classes"]):
+            continue
+        child = box[0]
+        if isinstance(child, (nodes.table, nodes.math_block)):
+            box["ids"] = [key for key in box["ids"] if key not in child["ids"]]
+
+
 def setup(app):
+    app.connect("doctree-resolved", _keep_content_ids)
     app.connect("html-page-context", _edit_org_source, priority=900)
