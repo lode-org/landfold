@@ -6,6 +6,8 @@
 //! Csanyi, *Phys. Rev. B* **87**, 184115 (2013),
 //! <https://doi.org/10.1103/PhysRevB.87.184115>.
 
+use rgsafemath_core::{Sum2, angle_rad, blue_norm2, dot2};
+
 use crate::error::{LandfoldError, Result};
 
 pub trait Metric: Send + Sync {
@@ -58,27 +60,33 @@ pub(crate) fn validate_distance(distance: f64) -> Result<()> {
     Ok(())
 }
 
+// A bounded stack buffer avoids allocating for every pair of points.
+// Combining block lengths with hypot keeps the scale of the unsquared input.
+fn norm_of(deltas: impl Iterator<Item = f64>) -> f64 {
+    let mut block = [0.0; 64];
+    let mut length = 0.0_f64;
+    let mut used = 0;
+    for delta in deltas {
+        block[used] = delta;
+        used += 1;
+        if used == block.len() {
+            length = length.hypot(blue_norm2(&block));
+            used = 0;
+        }
+    }
+    let tail = blue_norm2(&block[..used]);
+    if length == 0.0 {
+        tail
+    } else {
+        length.hypot(tail)
+    }
+}
+
 pub(crate) fn stable_euclid<'a, 'b>(
     a: impl Iterator<Item = &'a f64>,
     b: impl Iterator<Item = &'b f64>,
 ) -> f64 {
-    let mut scale = 0.0;
-    let mut sum = 0.0;
-    for (&ai, &bi) in a.zip(b) {
-        let delta = (bi - ai).abs();
-        if !delta.is_finite() {
-            return f64::INFINITY;
-        }
-        if delta > scale {
-            let ratio = if scale == 0.0 { 0.0 } else { scale / delta };
-            sum = sum * ratio * ratio + 1.0;
-            scale = delta;
-        } else if scale > 0.0 {
-            let ratio = delta / scale;
-            sum += ratio * ratio;
-        }
-    }
-    scale * sum.sqrt()
+    norm_of(a.zip(b).map(|(&x, &y)| x - y))
 }
 
 fn periodic_delta(a: f64, b: f64, period: f64) -> f64 {
@@ -134,13 +142,12 @@ impl Stretch {
                 "stretch alpha must be finite and nonnegative".into(),
             ));
         }
-        let n2: f64 = axis.iter().map(|v| v * v).sum();
-        if !(n2 > 0.0 && n2.is_finite()) {
+        let n = blue_norm2(&axis);
+        if !(n > 0.0 && n.is_finite()) {
             return Err(LandfoldError::Msg(
                 "stretch axis must have positive finite length".into(),
             ));
         }
-        let n = n2.sqrt();
         Ok(Self {
             axis: axis.into_iter().map(|v| v / n).collect(),
             alpha,
@@ -165,18 +172,13 @@ impl Metric for Stretch {
     }
 
     fn dist_unchecked(&self, a: &[f64], b: &[f64]) -> f64 {
-        let mut eu2 = 0.0;
-        let mut proj = 0.0;
-        for i in 0..a.len() {
-            let d = a[i] - b[i];
-            eu2 += d * d;
-            proj += d * self.axis[i];
-        }
-        let d2 = eu2 + self.alpha * proj * proj;
-        if !d2.is_finite() || d2 < 0.0 {
-            return f64::INFINITY;
-        }
-        d2.sqrt()
+        let mut projection = Sum2::new();
+        let length = norm_of(a.iter().zip(b).zip(&self.axis).map(|((&x, &y), &u)| {
+            let delta = x - y;
+            projection.add_prod(delta, u);
+            delta
+        }));
+        length.hypot(self.alpha.sqrt() * projection.value())
     }
 }
 
@@ -223,8 +225,8 @@ impl Fisher {
         let mut a: Vec<&[f64]> = Vec::new();
         let mut b: Vec<&[f64]> = Vec::new();
         for p in points {
-            let da: f64 = p.iter().zip(ref_a).map(|(x, y)| (x - y) * (x - y)).sum();
-            let db: f64 = p.iter().zip(ref_b).map(|(x, y)| (x - y) * (x - y)).sum();
+            let da = stable_euclid(p.iter(), ref_a.iter());
+            let db = stable_euclid(p.iter(), ref_b.iter());
             if da <= db {
                 a.push(p);
             } else {
@@ -297,14 +299,11 @@ impl Metric for Fisher {
         for i in 0..d {
             diff[i] = a[i] - b[i];
         }
-        let mut acc = 0.0;
-        for i in 0..d {
-            let mut s = 0.0;
-            for j in 0..d {
-                s += self.prec[i * d + j] * diff[j];
-            }
-            acc += diff[i] * s;
+        let mut quadratic = Sum2::new();
+        for (row, &delta) in self.prec.chunks_exact(d).zip(&diff) {
+            quadratic.add_prod(delta, dot2(row, &diff));
         }
+        let acc = quadratic.value();
         if !acc.is_finite() || acc < 0.0 {
             return f64::INFINITY;
         }
@@ -336,12 +335,7 @@ impl Metric for Periodic {
     }
 
     fn dist_unchecked(&self, a: &[f64], b: &[f64]) -> f64 {
-        let mut acc = 0.0;
-        for i in 0..a.len() {
-            let dx = periodic_delta(a[i], b[i], self.periods[i]);
-            acc += dx * dx;
-        }
-        acc.sqrt()
+        norm_of((0..a.len()).map(|i| periodic_delta(a[i], b[i], self.periods[i])))
     }
 
     fn diff(&self, a: &[f64], b: &[f64], c: &mut [f64]) {
@@ -379,27 +373,28 @@ impl Metric for Sphere {
     }
 
     fn dist_unchecked(&self, a: &[f64], b: &[f64]) -> f64 {
-        let n = a.len();
-        let mut xs = 1.0;
-        let mut ys = 1.0;
-        let mut xy = 0.0;
-        for i in 0..n {
-            let a_phase = periodic_phase(a[i], self.periods[i]);
-            let b_phase = periodic_phase(b[i], self.periods[i]);
-            let xi = xs * a_phase.cos();
-            let yi = ys * b_phase.cos();
-            xs *= a_phase.sin();
-            ys *= b_phase.sin();
-            xy += xi * yi;
-        }
-        xy += xs * ys;
-        if xy >= 1.0 {
-            0.0
-        } else if xy <= -1.0 {
-            std::f64::consts::PI
+        // The half-angle formula retains tiny separations that acos loses
+        // when a rounded inner product lands exactly on one.
+        let n = a.len() + 1;
+        let mut stack = [0.0; 32];
+        let mut heap;
+        let coordinates = if 2 * n <= stack.len() {
+            &mut stack[..2 * n]
         } else {
-            xy.acos()
+            heap = vec![0.0; 2 * n];
+            heap.as_mut_slice()
+        };
+        let (x, y) = coordinates.split_at_mut(n);
+        for (angles, output) in [(a, &mut *x), (b, &mut *y)] {
+            let mut radius = 1.0;
+            for (i, &angle) in angles.iter().enumerate() {
+                let (sin, cos) = periodic_phase(angle, self.periods[i]).sin_cos();
+                output[i] = radius * cos;
+                radius *= sin;
+            }
+            output[n - 1] = radius;
         }
+        angle_rad(x, y)
     }
 
     fn diff(&self, a: &[f64], b: &[f64], c: &mut [f64]) {
@@ -432,13 +427,13 @@ impl Metric for L1 {
 
     fn dist_unchecked(&self, a: &[f64], b: &[f64]) -> f64 {
         let n = a.len().max(b.len());
-        let mut acc = 0.0;
+        let mut acc = Sum2::new();
         for i in 0..n {
             let left = if i < a.len() { a[i] } else { 0.0 };
             let right = if i < b.len() { b[i] } else { 0.0 };
-            acc += (left - right).abs();
+            acc.add((left - right).abs());
         }
-        acc
+        acc.value()
     }
 }
 
@@ -454,32 +449,29 @@ pub struct Wasserstein1;
 impl Metric for Wasserstein1 {
     fn dist_unchecked(&self, a: &[f64], b: &[f64]) -> f64 {
         let n = a.len().max(b.len());
-        let mut sa = 0.0;
-        let mut sb = 0.0;
-        for i in 0..n {
-            if i < a.len() {
-                sa += a[i].max(0.0);
+        let mass = |row: &[f64]| {
+            let mut sum = Sum2::new();
+            for &value in row {
+                sum.add(value.max(0.0));
             }
-            if i < b.len() {
-                sb += b[i].max(0.0);
-            }
-        }
+            sum.value()
+        };
+        let (sa, sb) = (mass(a), mass(b));
         if !(sa > 0.0 && sb > 0.0) {
             return f64::INFINITY;
         }
-        let mut ca = 0.0;
-        let mut cb = 0.0;
-        let mut w = 0.0;
+        let mut gap = Sum2::new();
+        let mut cost = Sum2::new();
         for i in 0..n {
             if i < a.len() {
-                ca += a[i].max(0.0) / sa;
+                gap.add(a[i].max(0.0) / sa);
             }
             if i < b.len() {
-                cb += b[i].max(0.0) / sb;
+                gap.add(-b[i].max(0.0) / sb);
             }
-            w += (ca - cb).abs();
+            cost.add(gap.value().abs());
         }
-        w
+        cost.value()
     }
 }
 
@@ -489,10 +481,7 @@ pub struct Dot;
 
 impl Metric for Dot {
     fn dist_unchecked(&self, a: &[f64], b: &[f64]) -> f64 {
-        let mut acc = 0.0;
-        for i in 0..a.len() {
-            acc += b[i] * a[i];
-        }
+        let acc = dot2(a, b);
         if acc <= 0.0 { f64::INFINITY } else { -acc.ln() }
     }
 }
