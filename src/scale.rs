@@ -8,7 +8,9 @@
 use ndarray::{ArrayView1, ArrayView2};
 
 use crate::error::{LandfoldError, Result};
+use crate::metric::stable_euclid;
 use crate::transfer::Transfer;
+use rgsafemath_core::{Sum2, blue_norm2, sum2};
 
 /// Quantiles and the CDF-knee suggestion for `--fun-hd` / `--fun-ld`.
 #[derive(Clone, Copy, Debug)]
@@ -137,26 +139,22 @@ fn suggest_alpha_sigma(
         ));
     }
     let mut axis: Vec<f64> = (0..d).map(|k| ref_a[k] - ref_b[k]).collect();
-    let n2: f64 = axis.iter().map(|v| v * v).sum();
-    if !(n2 > 0.0 && n2.is_finite()) {
-        return Err(LandfoldError::Msg("stretch references must differ".into()));
+    let norm = blue_norm2(&axis);
+    if !(norm > 0.0 && norm.is_finite()) {
+        return Err(LandfoldError::Msg(
+            "stretch references must have a finite, nonzero separation".into(),
+        ));
     }
-    let inv = 1.0 / n2.sqrt();
     for v in &mut axis {
-        *v *= inv;
+        *v /= norm;
     }
-    let mut lab = vec![false; n];
-    for i in 0..n {
-        let mut da = 0.0;
-        let mut db = 0.0;
-        for k in 0..d {
-            let xa = points[(i, k)] - ref_a[k];
-            let xb = points[(i, k)] - ref_b[k];
-            da += xa * xa;
-            db += xb * xb;
-        }
-        lab[i] = da <= db;
-    }
+    let lab: Vec<_> = points
+        .rows()
+        .into_iter()
+        .map(|row| {
+            stable_euclid(row.iter(), ref_a.iter()) <= stable_euclid(row.iter(), ref_b.iter())
+        })
+        .collect();
     if lab.iter().all(|&t| t) || lab.iter().all(|&t| !t) {
         return Err(LandfoldError::Msg(
             "stretch suggestion needs points on both sides of the references".into(),
@@ -167,35 +165,39 @@ fn suggest_alpha_sigma(
     let mut alphas = Vec::new();
     let mut pair_w: Vec<(f64, f64)> = Vec::new();
     let mut pair_b: Vec<(f64, f64)> = Vec::new();
-    let sig2 = sigma * sigma;
+    // Keep lengths in the input units. Squaring can lose an entire
+    // class of pairs even when the dimensionless stretch is moderate.
     for i in 0..n {
         for j in 0..i {
-            let mut d0s = 0.0;
-            let mut proj = 0.0;
-            for k in 0..d {
-                let delta = points[(i, k)] - points[(j, k)];
-                d0s += delta * delta;
-                proj += delta * axis[k];
-            }
-            let d0 = d0s.sqrt();
+            let left = points.row(i);
+            let right = points.row(j);
+            let d0 = stable_euclid(left.iter(), right.iter());
             if !d0.is_finite() {
                 continue;
             }
-            let p2 = proj * proj;
+            let mut projection = Sum2::new();
+            for ((&x, &y), &u) in left.iter().zip(right.iter()).zip(&axis) {
+                projection.add_prod(x - y, u);
+            }
+            let along = projection.value().abs();
             if lab[i] == lab[j] {
                 within.push(d0);
-                if p2 > 0.0 {
-                    pair_w.push((d0s, p2));
+                if along > 0.0 {
+                    pair_w.push((d0, along));
                 }
             } else {
                 between.push(d0);
-                if p2 > 0.0 {
-                    pair_b.push((d0s, p2));
-                }
-                if p2 > 0.0 && d0s < sig2 {
-                    let a = (sig2 - d0s) / p2;
-                    if a.is_finite() && a >= 0.0 {
-                        alphas.push(a);
+                if along > 0.0 {
+                    pair_b.push((d0, along));
+                    if d0 < sigma {
+                        // Factor sigma² - d0² before normalising so the
+                        // small difference survives near the threshold.
+                        let ratio = ((sigma - d0) / sigma) * (1.0 + d0 / sigma);
+                        let stretch = ratio.sqrt() / (along / sigma);
+                        let alpha = stretch * stretch;
+                        if alpha.is_finite() {
+                            alphas.push(alpha);
+                        }
                     }
                 }
             }
@@ -247,17 +249,19 @@ fn map_alpha(
     let mut best_v = f64::INFINITY;
     for g in 0..NGRID {
         let alpha = AMAX * (g as f64) / ((NGRID - 1) as f64);
-        let mut v = 0.0;
-        for &(d0s, p2) in pair_b {
-            let d = (d0s + alpha * p2).sqrt();
+        let mut loss = Sum2::new();
+        let scale = alpha.sqrt();
+        for &(d0, along) in pair_b {
+            let d = d0.hypot(scale * along);
             let f = tfun.f(d).clamp(1e-12, 1.0 - 1e-12);
-            v -= f.ln();
+            loss.add(-f.ln());
         }
-        for &(d0s, p2) in pair_w {
-            let d = (d0s + alpha * p2).sqrt();
+        for &(d0, along) in pair_w {
+            let d = d0.hypot(scale * along);
             let f = tfun.f(d).clamp(1e-12, 1.0 - 1e-12);
-            v -= (1.0 - f).ln();
+            loss.add(-(-f).ln_1p());
         }
+        let mut v = loss.value();
         if !v.is_finite() {
             v = f64::INFINITY;
         }
@@ -271,12 +275,10 @@ fn map_alpha(
         return Err(LandfoldError::Msg("stretch posterior is non-finite".into()));
     }
     let mut post = vec![0.0; NGRID];
-    let mut z = 0.0;
     for g in 0..NGRID {
-        let w = (-(nll[g] - best_v)).exp();
-        post[g] = w;
-        z += w;
+        post[g] = (-(nll[g] - best_v)).exp();
     }
+    let z = sum2(&post);
     if !(z > 0.0 && z.is_finite()) {
         return Err(LandfoldError::Msg(
             "stretch posterior could not be normalised".into(),

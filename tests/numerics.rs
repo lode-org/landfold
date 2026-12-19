@@ -78,3 +78,24 @@ fn gp_predictions_and_uncertainty_survive_a_change_of_length_unit() {
     let bad = array![[f64::NAN]];
     assert!(predict_imq(&model, x.view(), y.view(), bad.view()).is_err());
 }
+
+#[test]
+fn stretch_inference_does_not_depend_on_descriptor_units() {
+    let report = |scale: f64| {
+        let points = array![[0., 0.], [1., 0.], [3., 0.], [4., 0.]] * scale;
+        let transfer = landfold::Transfer::xsigmoid(2.5 * scale, 2., 4.).unwrap();
+        landfold::suggest_alpha(points.view(), points.row(0), points.row(3), &transfer).unwrap()
+    };
+    let base = report(1.);
+    for scale in [1e-200, 1., 1e200] {
+        let r = report(scale);
+        assert_eq!((r.n_within, r.n_between, r.n_used), (2, 4, 1));
+        assert_relative_eq!(r.median_within / scale, 1., epsilon = 1e-14);
+        assert_relative_eq!(r.median_between / scale, 3., epsilon = 1e-14);
+        assert_relative_eq!(r.alpha_plugin, 0.5625, epsilon = 1e-14);
+        assert_eq!(
+            (r.alpha_lo, r.alpha, r.alpha_hi),
+            (base.alpha_lo, base.alpha, base.alpha_hi)
+        );
+    }
+}
