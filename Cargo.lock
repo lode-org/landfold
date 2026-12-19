@@ -2112,9 +2112,9 @@ dependencies = [
 
 [[package]]
 name = "rgsafemath-core"
-version = "0.7.0"
+version = "0.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ed194e87ae10c05ba2f27a6c97c0b1d224b38c0a9c7f11d87185321da5bd281f"
+checksum = "c050327310f1f8bc76f787bb34c1a9e843ae3af55100be2008aa78c14e13b66a"
 
 [[package]]
 name = "rustc-hash"
