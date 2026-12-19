@@ -7,6 +7,9 @@
   so a constant column cannot hide a small separation along another axis.
   The [worked example](https://landfold.rgoswami.me/getting-started.html)
   follows two pairs across three choices of units.
+- Select the structure nearest the subset centroid even when one
+  descriptor is a large constant or the distances exceed the floating-point
+  range. The tie tolerance stays in the original units.
 - Use relative weights for mean shift. A sum larger than the floating-point
   range no longer changes the partition.
 - Use the scaled norm in rgsafemath-core 0.9 for the HiGHS gradient check.

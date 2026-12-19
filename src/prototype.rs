@@ -192,26 +192,27 @@ pub fn subset_medoid(
     let mut ordered = indices.to_vec();
     ordered.sort_unstable();
     let mut best = ordered[0];
-    if points.ncols() == 0 {
+    let Some(center) = ScaledCenter::of(points, ordered.iter().copied()) else {
         for &member in &ordered[1..] {
             if score_is_higher(scores, member, best) {
                 best = member;
             }
         }
         return Ok(best);
-    }
+    };
 
-    let mut centroid = vec![0.0; points.ncols()];
-    let inv_count = 1.0 / ordered.len() as f64;
-    for &member in &ordered {
-        for axis in 0..points.ncols() {
-            centroid[axis] += points[(member, axis)] * inv_count;
-        }
-    }
+    // The public tie tolerance is absolute in the input units.
+    let tie = SUBSET_MEDOID_TIE_TOL / center.extent;
     let mut distances = Vec::with_capacity(ordered.len());
     let mut min_distance = f64::INFINITY;
     for &member in &ordered {
-        let distance = euclidean(points.row(member), &centroid);
+        let distance = crate::metric::norm_of(
+            points
+                .row(member)
+                .iter()
+                .enumerate()
+                .map(|(axis, &x)| center.displacement(axis, x)),
+        );
         if distance < min_distance {
             min_distance = distance;
         }
@@ -219,7 +220,7 @@ pub fn subset_medoid(
     }
     let mut selected = false;
     for (offset, &member) in ordered.iter().enumerate() {
-        if distances[offset] - min_distance > SUBSET_MEDOID_TIE_TOL {
+        if distances[offset] - min_distance > tie {
             continue;
         }
         if !selected || score_is_higher(scores, member, best) {
@@ -254,33 +255,61 @@ fn row_weights(weights: Option<&[f64]>, rows: usize) -> Result<Vec<f64>> {
     }
 }
 
-/// Translate each coordinate to its midrange before scaling. A constant
-/// column can be arbitrarily larger than the distances in the other axes.
-/// The midrange also keeps opposite finite extrema representable.
+/// Work relative to each coordinate's midrange. This removes constant
+/// offsets and keeps displacements between opposite extrema representable.
+/// A single scale preserves the relative lengths along different axes.
+struct ScaledCenter {
+    origin: Vec<f64>,
+    extent: f64,
+    mean: Vec<f64>,
+}
+
+impl ScaledCenter {
+    fn of(
+        points: ArrayView2<f64>,
+        members: impl ExactSizeIterator<Item = usize> + Clone,
+    ) -> Option<Self> {
+        let mut origin = Vec::with_capacity(points.ncols());
+        let mut extent = 0.0_f64;
+        for column in points.columns() {
+            let mut lo = f64::INFINITY;
+            let mut hi = f64::NEG_INFINITY;
+            for i in members.clone() {
+                lo = lo.min(column[i]);
+                hi = hi.max(column[i]);
+            }
+            let mid = lo.midpoint(hi);
+            extent = extent.max(hi - mid).max(mid - lo);
+            origin.push(mid);
+        }
+        if extent == 0.0 {
+            return None;
+        }
+        let mut mean = Vec::with_capacity(points.ncols());
+        for (column, &mid) in points.columns().into_iter().zip(&origin) {
+            let mut total = Sum2::new();
+            for i in members.clone() {
+                total.add((column[i] - mid) / extent);
+            }
+            mean.push(total.value() / members.len() as f64);
+        }
+        Some(Self {
+            origin,
+            extent,
+            mean,
+        })
+    }
+
+    fn displacement(&self, axis: usize, value: f64) -> f64 {
+        (value - self.origin[axis]) / self.extent - self.mean[axis]
+    }
+}
+
 fn unit_radius_cloud(points: ArrayView2<f64>) -> Option<Array2<f64>> {
-    let mut centered = Array2::zeros(points.dim());
-    let mut extent = 0.0_f64;
-    for (mut column, values) in centered.columns_mut().into_iter().zip(points.columns()) {
-        let lo = values.iter().copied().fold(f64::INFINITY, f64::min);
-        let hi = values.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-        let origin = lo.midpoint(hi);
-        for (x, &value) in column.iter_mut().zip(values) {
-            *x = value - origin;
-            extent = extent.max(x.abs());
-        }
-    }
-    if extent == 0.0 {
-        return None;
-    }
-    for mut column in centered.columns_mut() {
-        let mut total = Sum2::new();
-        for x in &mut column {
-            *x /= extent;
-            total.add(*x);
-        }
-        let mean = total.value() / column.len() as f64;
-        column.mapv_inplace(|x| x - mean);
-    }
+    let center = ScaledCenter::of(points, 0..points.nrows())?;
+    let mut centered = Array2::from_shape_fn(points.dim(), |(i, j)| {
+        center.displacement(j, points[(i, j)])
+    });
     let radius = centered
         .rows()
         .into_iter()
