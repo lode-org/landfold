@@ -74,6 +74,20 @@ The [[https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/8b9739e6946cd01f
 # The grid, PNG and SVG figures are under out/.
 #+end_src
 
+The two plotting scripts use the published =chemparseplot[plot]= package.
+To change the figure without repeating the projection, keep =out/= in
+place and run either script from the example directory.
+
+#+begin_src sh
+uv run --script compose_fes.py
+uv run --script compose_committor.py
+#+end_src
+
+Open =out/lj38_fes.pdf= and =out/lj38_committor.pdf= side by side.
+They use the same bins and the same four reference positions. The
+first colours the bins by relative occupancy cost. The second uses
+the mean measured committor in each occupied bin.
+
 Each landmark carries a weight in its last column.
 Both =embed -w= and =project -w= read that column.
 The sample itself has ten coordinates per row.

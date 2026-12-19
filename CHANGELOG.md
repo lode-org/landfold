@@ -10,6 +10,9 @@
 - Use relative weights for mean shift. A sum larger than the floating-point
   range no longer changes the partition.
 - Use the scaled norm in rgsafemath-core 0.9 for the HiGHS gradient check.
+- Draw both LJ38 maps with the published chemparseplot package. Both
+  scripts read the projected frames in place, so a change of labels or
+  colours leaves the coordinates untouched.
 - Keep code samples and BibTeX entries intact in the plain text manual.
 
 ## [0.4.0](https://github.com/lode-org/landfold/tree/v0.4.0) - 2026-12-19
