@@ -7,6 +7,8 @@
 - Sitemap: https://landfold.rgoswami.me/sitemap.xml
 - Repository: https://github.com/lode-org/landfold
 - License: MIT
+- Release counts and their scope: https://landfold.rgoswami.me/stats.html
+- Machine-readable snapshot: https://landfold.rgoswami.me/_static/stats.json
 
 ## Core Commands & Capabilities
 

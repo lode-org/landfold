@@ -72,6 +72,7 @@ stress definitions, solvers, and the C++ oracle parity contract.
 - [[https://eindir.rgoswami.me][eindir]] --- typed ND objective and sampling primitives
 - [[https://readcon.rgoswami.me][readcon]] --- CON and CONVEL trajectory ingestion
 - [[https://chemparseplot.rgoswami.me][chemparseplot]] --- energy and FES representation plotting
+- [[https://rgsafemath.rgoswami.me/][rgsafemath]] --- scaled distances, compensated projections and Gaussian process variance
 - [[https://rgpycrumbs.rgoswami.me][rgpycrumbs]] --- chemical physics CLI visualization helpers
 
 #+begin_export rst
@@ -83,4 +84,5 @@ stress definitions, solvers, and the C++ oracle parity contract.
    Maps of quenched minima <minima>
    Specification <spec>
    References and software <references>
+   Download counts <stats>
 #+end_export

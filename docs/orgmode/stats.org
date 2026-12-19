@@ -1,0 +1,18 @@
+#+TITLE: Which downloads count?
+#+OPTIONS: toc:nil num:nil
+
+#+begin_export rst
+On |snapshot-date| UTC, GitHub reported |asset-count| downloads of files
+attached to |release-count| Landfold releases.
+#+end_export
+
+The distinction matters for Landfold.
+A wheel downloaded from this manual, a Git clone and a local Cargo build
+all leave that count unchanged.
+Two downloads of the same release asset count twice.
+
+[[https://landfold.rgoswami.me/_static/stats.json][Download the snapshot]] to inspect the dates and sources.
+[[https://meerkat.turtletech.us/][Meerkat]] reads the public release metadata with =meerkat fetch= in the source tree.
+The CLI and Python bindings send no usage data.
+
+[[file:references.org][Cite the version and method]] used for a calculation.

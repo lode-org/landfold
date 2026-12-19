@@ -7,7 +7,7 @@
 #   "sphinx-copybutton==0.5.2",
 #   "sphinx-design==0.8.0",
 #   "sphinx-sitemap==2.9.1",
-#   "sphinx-ookcite @ git+https://github.com/TurtleTech-ehf/ookcite-ssg.git@41d0de9955852f2238f773ec0d2cb30d30895d8b#subdirectory=packages/sphinx-ookcite",
+#   "sphinx-ookcite @ git+https://github.com/TurtleTech-ehf/ookcite-ssg.git@fb640896f34a3fb706f62d2ba326952ecdb59b6d#subdirectory=packages/sphinx-ookcite",
 # ]
 # ///
 """Export the Org-mode manual to RST and build the HTML documentation."""

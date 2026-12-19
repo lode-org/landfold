@@ -1,0 +1,19 @@
+schema_version = 1
+
+[project]
+name = "Landfold"
+slug = "landfold"
+docs_url = "https://landfold.rgoswami.me"
+repo = "lode-org/landfold"
+
+[antics]
+mode = "dashboard"
+domain = "landfold.rgoswami.me"
+embed = false
+
+[output]
+format = "org"
+json = "docs/_static/stats.json"
+svg = "target/meerkat/adoption_summary.svg"
+page = "target/meerkat/stats.org"
+stats_json_url = "https://landfold.rgoswami.me/_static/stats.json"

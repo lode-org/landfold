@@ -1,4 +1,5 @@
 """Sphinx configuration for the landfold Org-mode manual."""
+import json
 import tomllib
 from pathlib import Path
 
@@ -8,6 +9,16 @@ author = "Rohit Goswami"
 with (Path(__file__).resolve().parents[1] / "Cargo.toml").open("rb") as project_file:
     version = tomllib.load(project_file)["package"]["version"]
 release = version
+
+_snapshot = Path(__file__).parent / "_static" / "stats.json"
+_usage = json.loads(_snapshot.read_text(encoding="utf-8"))
+if _usage["github"]["repo"] != "lode-org/landfold" or _usage["github"]["status"] != "ok":
+    raise ValueError("Meerkat needs a successful Landfold snapshot")
+rst_epilog = f"""
+.. |snapshot-date| replace:: {_usage["updated_utc"][:10]}
+.. |asset-count| replace:: {_usage["github"]["release_downloads"]:,}
+.. |release-count| replace:: {_usage["github"]["release_count"]:,}
+"""
 
 extensions = [
     "sphinx.ext.mathjax",
@@ -31,7 +42,7 @@ copybutton_prompt_is_regexp = True
 
 html_theme = "shibuya"
 html_static_path = ["_static"]
-html_css_files = ["figures.css"]
+html_css_files = ["figures.css", "services.css"]
 html_js_files = ["reading.js"]
 html_baseurl = "https://landfold.rgoswami.me/"
 html_extra_path = ["robots.txt", "llms.txt"]
