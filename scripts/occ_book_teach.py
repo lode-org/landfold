@@ -1,14 +1,17 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=1.26", "rgsafemath>=0.9", "matplotlib>=3.8", "pillow>=10"]
+# ///
 """Ceriotti-class teaching FES of the Elja LJ38 book.
 
 asinh chi of n4..n13. Occupancy F/eps. xyzrender --config paton of
-the journal minima. Layout matches examples/cosmo-lj38/compose_fes.py:
+the journal minima. The four panels show
 no on-map text, four corner frames, CN bars, F labels.
 """
 
 from __future__ import annotations
 
-import importlib.util
 import subprocess
 from pathlib import Path
 
@@ -22,7 +25,6 @@ from matplotlib.offsetbox import AnnotationBbox, OffsetImage
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
-EX = ROOT / "examples" / "cosmo-lj38"
 OUT = ROOT / "docs" / "ceriotti-figs"
 PROJ = Path("/tmp/landfold-occ-from-terra/landfold-occ-book/lj38_asinh.proj")
 if not PROJ.is_file():
@@ -40,13 +42,6 @@ PES = LinearSegmentedColormap.from_list(
 
 # fcc, ico, second family, liquid rim (top of the main well)
 PICKS = {"fcc": 0, "ico": 40, "left": 1393, "liquid": None}
-
-
-def _cf():
-    spec = importlib.util.spec_from_file_location("compose_fes", EX / "compose_fes.py")
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
 
 
 def load_xy(path: Path) -> np.ndarray:
@@ -98,7 +93,8 @@ def xyzrender(src: Path, dest: Path) -> None:
 
 
 def write_fes(xy: np.ndarray, dest: Path, ngrid: int = 160, kt: float = 0.168):
-    cf = _cf()
+    import lj38_fields as cf
+
     x, y = xy[:, 0], xy[:, 1]
     xmin, xmax = float(x.min()), float(x.max())
     ymin, ymax = float(y.min()), float(y.max())

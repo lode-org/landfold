@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=1.26", "rgsafemath>=0.9", "matplotlib>=3.8"]
+# ///
 """Landscape chi of the Elja LJ38 packing book.
 
 Ceriotti chi of CN histograms does not encode barriers, so occupancy
@@ -17,7 +21,6 @@ wells, GM inside the deeper well, GM not on the convex hull.
 
 from __future__ import annotations
 
-import importlib.util
 import json
 from pathlib import Path
 
@@ -26,11 +29,11 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+from rgsafemath import blue_norm2, blue_norm2_rows
 from matplotlib.colors import LinearSegmentedColormap
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "docs" / "ceriotti-figs"
-EX = ROOT / "examples" / "cosmo-lj38"
 HIST = Path("/tmp/occ-book/lj38_decaf_e.hist")
 SCORE = Path("/tmp/occ-book/landscape_scores.json")
 COORD_DIR = Path("/tmp/occ-book/landscape")
@@ -313,10 +316,10 @@ def polar(radius: np.ndarray, angle: np.ndarray):
 
 
 def _cf():
-    spec = importlib.util.spec_from_file_location("compose_fes", EX / "compose_fes.py")
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
+    """Share the same grid helpers with the commute and hybrid maps."""
+    import lj38_fields
+
+    return lj38_fields
 
 
 def kde_fes(xy, weights, cf, ngrid=160, sigma=4.0):
@@ -373,8 +376,8 @@ def on_hull(xy: np.ndarray, idx: int = 0, tol: float = 0.04) -> bool:
 
 def score_map(name, xy, wells, energy, labels, cf):
     gm, ico = xy[0], xy[1]
-    sep = float(np.linalg.norm(gm - ico))
-    diam = float(np.linalg.norm(xy.max(0) - xy.min(0)))
+    sep = float(blue_norm2(gm - ico))
+    diam = float(blue_norm2(xy.max(0) - xy.min(0)))
     sep_norm = sep / max(diam, 1e-12)
     gx, gy, fes = kde_fes(xy, wells, cf)
     f_gm = cf.fes_at(gx, gy, fes, gm)
@@ -398,9 +401,9 @@ def score_map(name, xy, wells, energy, labels, cf):
         a_mask = labels == lab_gm
         b_mask = labels == lab_ico
         if a_mask.sum() > 1 and b_mask.sum() > 1:
-            da = np.linalg.norm(xy[a_mask] - xy[a_mask].mean(0), axis=1).mean()
-            db = np.linalg.norm(xy[b_mask] - xy[b_mask].mean(0), axis=1).mean()
-            between = float(np.linalg.norm(xy[a_mask].mean(0) - xy[b_mask].mean(0)))
+            da = blue_norm2_rows(xy[a_mask] - xy[a_mask].mean(0)).mean()
+            db = blue_norm2_rows(xy[b_mask] - xy[b_mask].mean(0)).mean()
+            between = float(blue_norm2(xy[a_mask].mean(0) - xy[b_mask].mean(0)))
             sil = between / max(da + db, 1e-12)
     defeat = (
         sep_norm > SEP_BAR
@@ -576,9 +579,9 @@ def main() -> None:
     maps["hybrid"] = torgerson(hyb, 2)[0]
     # energy-centered: shift so GM is origin of laplace then scale by r_e of each basin
     lap = maps["laplace"].copy()
-    if np.linalg.norm(lap[1] - lap[0]) > 0:
+    if blue_norm2(lap[1] - lap[0]) > 0:
         axis = lap[1] - lap[0]
-        axis = axis / np.linalg.norm(axis)
+        axis = axis / blue_norm2(axis)
         orth = np.array([-axis[1], axis[0]])
         centered = lap - lap[0]
         maps["gmcenter"] = np.column_stack(

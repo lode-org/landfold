@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=1.26", "rgsafemath>=0.9", "matplotlib>=3.8"]
+# ///
 """Energy on the landfold plane, not leftover-well occupancy.
 
 Occupancy invert of leftover-well counts puts the Wales GM on a yellow
@@ -9,7 +13,6 @@ The GM is the deep well.
 
 from __future__ import annotations
 
-import importlib.util
 from pathlib import Path
 
 import matplotlib
@@ -21,7 +24,6 @@ from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.tri import LinearTriInterpolator, Triangulation
 
 ROOT = Path(__file__).resolve().parents[1]
-EX = ROOT / "examples" / "cosmo-lj38"
 OUT = ROOT / "docs" / "ceriotti-figs"
 PROJ = Path("/tmp/landfold-occ-from-terra/landfold-occ-book/lj38_asinh.proj")
 ENERGY = Path("/tmp/occ-book/lj38.energy")
@@ -38,13 +40,6 @@ PES = LinearSegmentedColormap.from_list(
 EMAX = 6.0
 GM_E = -173.928427
 ICO_E = -173.252378
-
-
-def _cf():
-    spec = importlib.util.spec_from_file_location("compose_fes", EX / "compose_fes.py")
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
 
 
 def load_xy(path: Path) -> np.ndarray:

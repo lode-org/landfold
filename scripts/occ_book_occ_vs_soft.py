@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=1.26", "rgsafemath>=0.9", "matplotlib>=3.8"]
+# ///
 """Two-panel: Ceriotti occupancy invert vs soft-committor energy funnel.
 
 Left: leftover-well KDE occupancy invert of the 4042 Elja book on
@@ -10,7 +14,6 @@ Right: soft-committor funnel of the structure-geodesic plane
 
 from __future__ import annotations
 
-import importlib.util
 import sys
 from pathlib import Path
 
@@ -23,7 +26,6 @@ from matplotlib.colors import LinearSegmentedColormap
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "scripts"
-EX = ROOT / "examples" / "cosmo-lj38"
 OUT = ROOT / "docs" / "ceriotti-figs"
 FIG = OUT / "elja_occ_lj38_occ_vs_soft.png"
 BOOK = Path("/tmp/occ-book")
@@ -49,13 +51,6 @@ EMAX = 5.0
 
 sys.path.insert(0, str(SCRIPTS))
 import occ_book_soft_funnel as soft  # noqa: E402
-
-
-def _cf():
-    spec = importlib.util.spec_from_file_location("compose_fes", EX / "compose_fes.py")
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
 
 
 def load_xy(path: Path) -> np.ndarray:
@@ -210,7 +205,7 @@ def main() -> None:
     if abs(float(energy[gm]) - GM_E) > 1e-3 or abs(float(energy[ico]) - ICO_E) > 1e-3:
         raise SystemExit(f"index check failed E[{gm}]={energy[gm]} E[{ico}]={energy[ico]}")
     z = np.clip(energy - float(energy[gm]), 0.0, None)
-    cf = _cf()
+    import lj38_fields as cf
 
     occ_path = find_occ()
     xy_occ = load_xy(occ_path)

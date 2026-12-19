@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=1.26", "rgsafemath>=0.9", "matplotlib>=3.8", "pillow>=10"]
+# ///
 """Ceriotti-class occupancy FES of the Elja LJ38 DECAF book.
 
 The plane is Euclidean PCA of the 23-D leftover-well class histograms
@@ -10,7 +14,6 @@ not the crystals.
 
 from __future__ import annotations
 
-import importlib.util
 from pathlib import Path
 
 import matplotlib
@@ -23,7 +26,6 @@ from matplotlib.offsetbox import AnnotationBbox, OffsetImage
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
-EX = ROOT / "examples" / "cosmo-lj38"
 OUT = ROOT / "docs" / "ceriotti-figs"
 HIST = Path("/tmp/occ-book/lj38_decaf.hist")
 CV = Path("/tmp/occ-book/lj38.cv")
@@ -62,13 +64,6 @@ POS = {
     "ico": (0.85, 0.76),
     "left": (0.85, 0.34),
 }
-
-
-def _cf():
-    spec = importlib.util.spec_from_file_location("compose_fes", EX / "compose_fes.py")
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
 
 
 def load_book(path: Path):
@@ -136,7 +131,8 @@ def load_frame(png: Path) -> Image.Image:
 
 
 def main() -> None:
-    cf = _cf()
+    import lj38_fields as cf
+
     hist, wells, fams = load_book(HIST)
     row_of = match_refs(hist)
     pc = pca2(hist)

@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=1.26", "rgsafemath>=0.9", "matplotlib>=3.8", "chemparseplot>=1.18.2,<2"]
+# ///
 """Ceriotti occupancy vs PaCMAP plane with MethodsX xi (not occupancy).
 
 Occupancy on a rank-uniform map is flat by construction. The readable
@@ -7,7 +11,6 @@ field is xi = d(fcc)/(d(fcc)+d(ico)) of n4..n13, MAP IMQ-GP.
 
 from __future__ import annotations
 
-import importlib.util
 from pathlib import Path
 
 import matplotlib
@@ -15,19 +18,12 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+from chemparseplot.parse.representation import basin_coordinate as basin_xi
+import lj38_fields as cf
 from numpy.linalg import cholesky, solve
 
 ROOT = Path(__file__).resolve().parents[1]
 EX = ROOT / "examples" / "cosmo-lj38"
-spec = importlib.util.spec_from_file_location("compose_fes", EX / "compose_fes.py")
-cf = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(cf)
-
-
-def basin_xi(desc, a, b):
-    da = np.linalg.norm(desc - a, axis=1)
-    db = np.linalg.norm(desc - b, axis=1)
-    return da / (da + db)
 
 
 def imq(r2, sf2, ell2):

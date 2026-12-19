@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=1.26", "rgsafemath>=0.9", "matplotlib>=3.8", "chemparseplot>=1.18.2,<2"]
+# ///
 """Ceriotti sigmoid vs asinh transfer on the published landmark path.
 
 Same 200 landmarks, same project grid. Quality is the PNAS joint
@@ -7,7 +11,6 @@ P(D,d), then TSE occupancy and xi. asinh is not a polish of chi.
 
 from __future__ import annotations
 
-import importlib.util
 from pathlib import Path
 
 import matplotlib
@@ -15,22 +18,16 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+from rgsafemath import blue_norm2, blue_norm2_rows
+from chemparseplot.parse.representation import basin_coordinate as basin_xi
+import lj38_fields as cf
 
 ROOT = Path(__file__).resolve().parents[1]
 EX = ROOT / "examples" / "cosmo-lj38"
 OUT = ROOT / "docs" / "ceriotti-figs"
-spec = importlib.util.spec_from_file_location("compose_fes", EX / "compose_fes.py")
-cf = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(cf)
 
 ASINH = Path("/tmp/ts_asinh.proj")
 BASE = Path("/tmp/landfold-cmp-base.proj")
-
-
-def basin_xi(desc, a, b):
-    da = np.linalg.norm(desc - a, axis=1)
-    db = np.linalg.norm(desc - b, axis=1)
-    return da / (da + db)
 
 
 def pair_d(x):
@@ -38,7 +35,7 @@ def pair_d(x):
     out = np.empty(n * (n - 1) // 2)
     k = 0
     for i in range(n):
-        d = np.linalg.norm(x[i + 1 :] - x[i], axis=1)
+        d = blue_norm2_rows(x[i + 1 :] - x[i])
         out[k : k + len(d)] = d
         k += len(d)
     return out
@@ -131,8 +128,8 @@ def main() -> None:
         return float(
             max(abs(np.corrcoef(xy[:, 0], y)[0, 1]), abs(np.corrcoef(xy[:, 1], y)[0, 1]))
         )
-    print("Ceriotti tip", float(np.linalg.norm(fcc0 - ico0)))
-    print("asinh tip", float(np.linalg.norm(fcc1 - ico1)))
+    print("Ceriotti tip", float(blue_norm2(fcc0 - ico0)))
+    print("asinh tip", float(blue_norm2(fcc1 - ico1)))
     print("corr any-xi Ceriotti", anycorr(base, xi))
     print("corr any-xi asinh", anycorr(ash, xi))
     print("corr any-pB Ceriotti", anycorr(base, pb))

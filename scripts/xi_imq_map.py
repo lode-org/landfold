@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=1.26", "rgsafemath>=0.9", "matplotlib>=3.8", "chemparseplot>=1.18.2,<2"]
+# ///
 """MethodsX basin coordinate on the Ceriotti chi plane, MAP IMQ-GP.
 
 xi = d(x,fcc)/(d(x,fcc)+d(x,ico)) of the n4..n13 counts
@@ -9,7 +13,6 @@ the ChemGP train path. Variance is the reliability.
 
 from __future__ import annotations
 
-import importlib.util
 from pathlib import Path
 
 import matplotlib
@@ -17,22 +20,16 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+from rgsafemath import blue_norm2_rows
+from chemparseplot.parse.representation import basin_coordinate
+import lj38_fields as cf
 from numpy.linalg import cholesky, solve
 
 ROOT = Path(__file__).resolve().parents[1]
 EX = ROOT / "examples" / "cosmo-lj38"
 OUT = ROOT / "docs" / "ceriotti-figs"
-spec = importlib.util.spec_from_file_location("compose_fes", EX / "compose_fes.py")
-cf = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(cf)
 
 CMAP = cf.CMAP
-
-
-def basin_coordinate(desc, a, b):
-    da = np.linalg.norm(desc - a, axis=1)
-    db = np.linalg.norm(desc - b, axis=1)
-    return da / (da + db)
 
 
 def imq(r2, sf2, ell2):
@@ -96,7 +93,7 @@ def main() -> None:
     ld = np.loadtxt(EX / "out" / "lj38.ld")[:, :2]
     ref_ld = []
     for ref, val in ((refs[0], 0.0), (refs[1], 1.0)):
-        j = int(np.argmin(np.linalg.norm(lm - ref, axis=1)))
+        j = int(np.argmin(blue_norm2_rows(lm - ref)))
         ref_ld.append(ld[j])
         x = np.vstack([x, ld[j]])
         y = np.concatenate([y, [val]])

@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=1.26", "rgsafemath>=0.9", "matplotlib>=3.8"]
+# ///
 """Two-panel: leftover occupancy invert vs landfold SOAP asinh chi energy.
 
 Left: leftover-well occupancy invert of the 4042 Elja book on HD-asinh /
@@ -12,7 +16,6 @@ Occupancy invert is not used on the energy panel.
 
 from __future__ import annotations
 
-import importlib.util
 import sys
 from pathlib import Path
 
@@ -26,7 +29,6 @@ from matplotlib.colors import LinearSegmentedColormap
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "scripts"
 OUT = ROOT / "docs" / "ceriotti-figs"
-EX = ROOT / "examples" / "cosmo-lj38"
 BOOK = Path("/tmp/occ-book")
 ENERGY = BOOK / "lj38.energy"
 CHI_XYS = (
@@ -59,13 +61,6 @@ EMAX = 5.0
 
 sys.path.insert(0, str(SCRIPTS))
 import occ_book_idw_fill as idw
-
-
-def _cf():
-    spec = importlib.util.spec_from_file_location("compose_fes", EX / "compose_fes.py")
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
 
 
 def load_xy(path: Path) -> np.ndarray:
@@ -210,7 +205,8 @@ def main() -> None:
         raise SystemExit(f"index check failed E[0]={energy[GM_IDX]} E[40]={energy[ICO_IDX]}")
     chi_path = find_chi()
     z = energy - float(energy[GM_IDX])
-    cf = _cf()
+    import lj38_fields as cf
+
     occ_path, occ_head = find_occ()
     xy_occ = load_xy(occ_path)
     xy_chi = load_xy(chi_path)

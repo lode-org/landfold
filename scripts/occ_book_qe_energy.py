@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=1.26", "rgsafemath>=0.9", "matplotlib>=3.8"]
+# ///
 """Energy field on the committor-energy plane.
 
 Occupancy of leftover wells cannot put the GM in the deepest well:
@@ -11,7 +15,6 @@ that collapsed on CN-chi cannot collapse here because q pins the funnels.
 
 from __future__ import annotations
 
-import importlib.util
 from pathlib import Path
 
 import matplotlib
@@ -19,11 +22,11 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+from rgsafemath import blue_norm2
 from matplotlib.colors import LinearSegmentedColormap
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "docs" / "ceriotti-figs"
-EX = ROOT / "examples" / "cosmo-lj38"
 HIST = Path("/tmp/occ-book/lj38_decaf_e.hist")
 QE = Path("/tmp/occ-book/landscape/qe.xy")
 LAP = Path("/tmp/occ-book/landscape/laplace.xy")
@@ -38,13 +41,6 @@ GM_E = -173.928427
 ICO_E = -173.252378
 KT = 0.168
 TSTAR = 0.18
-
-
-def _cf():
-    spec = importlib.util.spec_from_file_location("compose_fes", EX / "compose_fes.py")
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
 
 
 def load_book(path: Path):
@@ -136,7 +132,8 @@ def mark(ax, xy):
 
 def main() -> None:
     _hist, energy, wells = load_book(HIST)
-    cf = _cf()
+    import lj38_fields as cf
+
     planes = []
     if QE.exists():
         planes.append(("qe", load_xy(QE)))
@@ -158,7 +155,7 @@ def main() -> None:
         print(
             name,
             "sep",
-            float(np.linalg.norm(xy[0] - xy[1])),
+            float(blue_norm2(xy[0] - xy[1])),
             "Fboltz GM/ico",
             f_gm,
             f_ico,

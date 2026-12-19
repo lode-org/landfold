@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=1.26", "rgsafemath>=0.9", "matplotlib>=3.8", "pillow>=10"]
+# ///
 """Inherent-structure occupancy FES of the Elja LJ38 book.
 
 Ceriotti JCTC Fig. 5 is occupancy of many frames on chi. The 400-family
@@ -10,7 +14,6 @@ are marked on the surface.
 
 from __future__ import annotations
 
-import importlib.util
 from pathlib import Path
 
 import matplotlib
@@ -23,7 +26,6 @@ from matplotlib.offsetbox import AnnotationBbox, OffsetImage
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
-EX = ROOT / "examples" / "cosmo-lj38"
 OUT = ROOT / "docs" / "ceriotti-figs"
 SRC = Path("/tmp/landfold-occ-from-terra/landfold-occ-book")
 ENERGY = Path("/tmp/occ-book/lj38.energy")
@@ -38,13 +40,6 @@ PES = LinearSegmentedColormap.from_list(
 GM_E = -173.928427
 ICO_E = -173.252378
 KT = 0.168  # matches the teaching FES (F/eps)
-
-
-def _cf():
-    spec = importlib.util.spec_from_file_location("compose_fes", EX / "compose_fes.py")
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
 
 
 def load_xy(path: Path) -> np.ndarray:
@@ -260,7 +255,8 @@ def plot_teach(cf, e) -> None:
 
 
 def main() -> None:
-    cf = _cf()
+    import lj38_fields as cf
+
     e = np.loadtxt(ENERGY)
     plot_cmp(cf, e)
     plot_twoscale(cf, e)

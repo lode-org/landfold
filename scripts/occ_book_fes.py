@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=1.26", "rgsafemath>=0.9", "matplotlib>=3.8", "chemparseplot[plot,neb,compute]>=1.18.2,<2", "rgpycrumbs>=1.18.2,<2", "jax"]
+# ///
 """Elja-book FES/PES through chemparseplot (grad_imq), not a homemade interpolant.
 
 Occupancy: landfold invert F = -kT ln(rho/rhomax) as a regular grid, then
@@ -11,24 +15,15 @@ chemparseplot.plot_energy(..., method='grad_imq').
 
 from __future__ import annotations
 
-import importlib.util
 from pathlib import Path
 
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
-CF = ROOT / "examples" / "cosmo-lj38" / "compose_fes.py"
 OUT = ROOT / "docs" / "ceriotti-figs"
 SRC = Path("/tmp/landfold-occ-from-terra/landfold-occ-book")
 if not SRC.is_dir():
     SRC = Path("/tmp/landfold-occ-book")
-
-
-def _cf():
-    spec = importlib.util.spec_from_file_location("compose_fes", CF)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
 
 
 def load_xy(path: Path) -> np.ndarray:
@@ -43,7 +38,8 @@ def load_xy(path: Path) -> np.ndarray:
 
 def write_fes_csv(xy: np.ndarray, dest: Path, weights=None, ngrid: int = 160, kt: float = 0.168):
     """Regular # x y F rho grid, iy-major, matching landfold fes --csv."""
-    cf = _cf()
+    import lj38_fields as cf
+
     x, y = xy[:, 0], xy[:, 1]
     xmin, xmax = float(x.min()), float(x.max())
     ymin, ymax = float(y.min()), float(y.max())

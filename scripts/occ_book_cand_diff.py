@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=1.26", "rgsafemath>=0.9", "matplotlib>=3.8"]
+# ///
 """Diffusion maps of the energy-weighted DECAF graph for LJ38.
 
 Adjacency on undirected kNN=12 in DECAF L1:
@@ -22,7 +26,6 @@ on the same kNN graph.
 
 from __future__ import annotations
 
-import importlib.util
 import json
 from pathlib import Path
 
@@ -31,10 +34,10 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+from rgsafemath import blue_norm2, blue_norm2_rows
 from matplotlib.colors import LinearSegmentedColormap
 
 LANDFOLD = Path(__file__).resolve().parents[1]
-EX = LANDFOLD / "examples" / "cosmo-lj38"
 HIST = Path("/tmp/occ-book/lj38_decaf_e.hist")
 OUT = Path("/tmp/occ-book/cand-diff")
 FIG = LANDFOLD / "docs" / "ceriotti-figs" / "elja_occ_lj38_cand_diff.png"
@@ -181,8 +184,8 @@ def steepest_basins(
 
 
 def sep_norm(xy: np.ndarray, i: int = 0, j: int = 1) -> tuple[float, float, float]:
-    sep = float(np.linalg.norm(xy[i] - xy[j]))
-    diam = float(np.linalg.norm(xy.max(0) - xy.min(0)))
+    sep = float(blue_norm2(xy[i] - xy[j]))
+    diam = float(blue_norm2(xy.max(0) - xy.min(0)))
     return sep / max(diam, 1e-12), sep, diam
 
 
@@ -195,9 +198,9 @@ def silhouette(xy: np.ndarray, labels: np.ndarray, i: int = 0, j: int = 1) -> fl
     b_mask = labels == lab_b
     if a_mask.sum() <= 1 or b_mask.sum() <= 1:
         return 0.0
-    da = np.linalg.norm(xy[a_mask] - xy[a_mask].mean(0), axis=1).mean()
-    db = np.linalg.norm(xy[b_mask] - xy[b_mask].mean(0), axis=1).mean()
-    between = float(np.linalg.norm(xy[a_mask].mean(0) - xy[b_mask].mean(0)))
+    da = blue_norm2_rows(xy[a_mask] - xy[a_mask].mean(0)).mean()
+    db = blue_norm2_rows(xy[b_mask] - xy[b_mask].mean(0)).mean()
+    between = float(blue_norm2(xy[a_mask].mean(0) - xy[b_mask].mean(0)))
     return float(between / max(da + db, 1e-12))
 
 
@@ -213,14 +216,6 @@ def orient(xy: np.ndarray) -> np.ndarray:
 
 def tag(kt: float, t: int) -> str:
     return f"kt{kt:g}_t{t:02d}"
-
-
-def _cf():
-    spec = importlib.util.spec_from_file_location("compose_fes", EX / "compose_fes.py")
-    mod = importlib.util.module_from_spec(spec)
-    assert spec is not None and spec.loader is not None
-    spec.loader.exec_module(mod)
-    return mod
 
 
 def kde_fes(xy, weights, cf, ngrid=160, sigma=4.0, kt: float = KT_BOOK):
@@ -351,7 +346,8 @@ def main() -> None:
     )
     np.savetxt(OUT / "attract.lab", attract, fmt="%d")
 
-    cf = _cf()
+    import lj38_fields as cf
+
     recs = []
     maps: dict[str, np.ndarray] = {}
     surfaces: dict[str, tuple[np.ndarray, np.ndarray, np.ndarray]] = {}

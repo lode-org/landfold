@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=1.26", "rgsafemath>=0.9", "matplotlib>=3.8", "pillow>=10"]
+# ///
 """Occupancy FES of landfold asinh-chi of the Elja DECAF book.
 
 The plane is chi (stress of F(L1) vs f(d)), not PCA and not Torgerson.
@@ -7,7 +11,6 @@ Pins are the same journal minima as occ_book_decaf_teach.py.
 
 from __future__ import annotations
 
-import importlib.util
 from pathlib import Path
 
 import matplotlib
@@ -20,7 +23,6 @@ from matplotlib.offsetbox import AnnotationBbox, OffsetImage
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
-EX = ROOT / "examples" / "cosmo-lj38"
 OUT = ROOT / "docs" / "ceriotti-figs"
 HIST = Path("/tmp/occ-book/lj38_decaf.hist")
 XY = Path("/tmp/occ-book/lj38_decaf_asinh.ld")
@@ -51,13 +53,6 @@ POS = {
     "left": (0.13, 0.34),
     "liquid": (0.13, 0.76),
 }
-
-
-def _cf():
-    spec = importlib.util.spec_from_file_location("compose_fes", EX / "compose_fes.py")
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
 
 
 def load_xy(path: Path) -> np.ndarray:
@@ -117,7 +112,8 @@ def load_frame(png: Path) -> Image.Image:
 
 
 def main() -> None:
-    cf = _cf()
+    import lj38_fields as cf
+
     xy = load_xy(XY)
     wells = load_wells(HIST)
     cv = np.loadtxt(CV)

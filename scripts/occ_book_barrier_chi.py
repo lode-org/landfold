@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=1.26", "rgsafemath>=0.9", "matplotlib>=3.8"]
+# ///
 """asinh chi of the Wales superbasin barrier ultrametric.
 
 HD distance is the Kruskal merge height on DECAF L1 neighbours
@@ -9,7 +13,6 @@ put the GM in the middle of the ico well.
 
 from __future__ import annotations
 
-import importlib.util
 from pathlib import Path
 
 import matplotlib
@@ -17,11 +20,11 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+from rgsafemath import blue_norm2
 from matplotlib.colors import LinearSegmentedColormap
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "docs" / "ceriotti-figs"
-EX = ROOT / "examples" / "cosmo-lj38"
 HIST = Path("/tmp/occ-book/lj38_decaf_e.hist")
 DIST = Path("/tmp/occ-book/lj38_barrier.dist")
 
@@ -124,13 +127,6 @@ def torgerson(dist: np.ndarray, dim: int = 2) -> tuple[np.ndarray, np.ndarray]:
     return xy, w[:4]
 
 
-def _cf():
-    spec = importlib.util.spec_from_file_location("compose_fes", EX / "compose_fes.py")
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
-
-
 def kde_fes(xy, weights, cf, ngrid=160, sigma=4.0):
     x, y = xy[:, 0], xy[:, 1]
     xmin, xmax = float(x.min()), float(x.max())
@@ -168,7 +164,8 @@ def main() -> None:
     np.savetxt(DIST, dist, fmt="%.8e")
     print("wrote", DIST)
 
-    cf = _cf()
+    import lj38_fields as cf
+
     # occupancy: leftover wells; energy: champion E
     gx, gy, fes = kde_fes(xy, wells, cf)
     fig, axes = plt.subplots(1, 2, figsize=(10.8, 4.8), facecolor="white")
@@ -200,7 +197,7 @@ def main() -> None:
     dest = OUT / "elja_occ_lj38_barrier_chi.png"
     fig.tight_layout()
     fig.savefig(dest, dpi=170, facecolor="white")
-    print("wrote", dest, "GM", xy[0], "ico", xy[1], "sep", float(np.linalg.norm(xy[0] - xy[1])))
+    print("wrote", dest, "GM", xy[0], "ico", xy[1], "sep", float(blue_norm2(xy[0] - xy[1])))
     print("F(GM)", cf.fes_at(gx, gy, fes, xy[0]), "F(ico)", cf.fes_at(gx, gy, fes, xy[1]))
 
 

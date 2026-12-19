@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=1.26", "rgsafemath>=0.9", "matplotlib>=3.8", "chemparseplot>=1.18.2,<2"]
+# ///
 """Ceriotti chi vs three-band embed on the same TSE.
 
 Same 3451 ts.all frames. No rattled crystals. Occupancy and xi
@@ -7,7 +11,6 @@ colouring. Stars are nearest TSE tips, not the crystals.
 
 from __future__ import annotations
 
-import importlib.util
 from pathlib import Path
 
 import matplotlib
@@ -15,22 +18,16 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+from rgsafemath import blue_norm2
+from chemparseplot.parse.representation import basin_coordinate as basin_xi
+import lj38_fields as cf
 
 ROOT = Path(__file__).resolve().parents[1]
 EX = ROOT / "examples" / "cosmo-lj38"
 OUT = ROOT / "docs" / "ceriotti-figs"
-spec = importlib.util.spec_from_file_location("compose_fes", EX / "compose_fes.py")
-cf = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(cf)
 
 PROJ = Path("/tmp/ts_bands.proj")
 BASE = Path("/tmp/landfold-cmp-base.proj")
-
-
-def basin_xi(desc, a, b):
-    da = np.linalg.norm(desc - a, axis=1)
-    db = np.linalg.norm(desc - b, axis=1)
-    return da / (da + db)
 
 
 def occ(ax, xy, title, fa, ia):
@@ -82,8 +79,8 @@ def main() -> None:
     fcc1 = cf.match_tip(bands, tscv, cf.cn_vector(EX / "lj38_fcc.xyz"))
     ico1 = cf.match_tip(bands, tscv, cf.cn_vector(EX / "lj38_ico.xyz"))
     print("xi range", float(xi.min()), float(xi.max()))
-    print("Ceriotti tip gap", float(np.linalg.norm(fcc0 - ico0)))
-    print("bands tip gap", float(np.linalg.norm(fcc1 - ico1)))
+    print("Ceriotti tip gap", float(blue_norm2(fcc0 - ico0)))
+    print("bands tip gap", float(blue_norm2(fcc1 - ico1)))
     print("corr s1-xi Ceriotti", float(np.corrcoef(base[:, 0], xi)[0, 1]))
     print("corr s1-xi bands", float(np.corrcoef(bands[:, 0], xi)[0, 1]))
     print("corr any-xi Ceriotti", float(max(

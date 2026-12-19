@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=1.26", "rgsafemath>=0.9", "matplotlib>=3.8", "chemparseplot[plot,neb,compute]>=1.18.2,<2", "rgpycrumbs>=1.18.2,<2", "jax"]
+# ///
 """MethodsX energy GP + occupancy on asinh chi of 4042 inherent structures.
 
 Occupancy invert of leftover wells is the wrong energy field. The GP
@@ -8,7 +12,6 @@ occupancy KDE is a separate panel and a contour overlay.
 
 from __future__ import annotations
 
-import importlib.util
 from pathlib import Path
 
 import matplotlib
@@ -19,7 +22,6 @@ import numpy as np
 from matplotlib.colors import LinearSegmentedColormap
 
 ROOT = Path(__file__).resolve().parents[1]
-EX = ROOT / "examples" / "cosmo-lj38"
 OUT = ROOT / "docs" / "ceriotti-figs"
 PROJ = Path("/tmp/landfold-occ-from-terra/landfold-occ-book/lj38_asinh.proj")
 ENERGY = Path("/tmp/occ-book/lj38.energy")
@@ -36,13 +38,6 @@ N_INDUCING = 80
 EMAX = 6.0
 GM_IDX = 0
 ICO_IDX = 40
-
-
-def _cf():
-    spec = importlib.util.spec_from_file_location("compose_fes", EX / "compose_fes.py")
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
 
 
 def load_xy(path: Path) -> np.ndarray:
@@ -260,7 +255,8 @@ def two_panel(gx, gy, fes, xx, yy, zg, gm, ico, dest: Path) -> None:
 
 
 def main() -> None:
-    cf = _cf()
+    import lj38_fields as cf
+
     xy = load_xy(PROJ)
     e = np.loadtxt(ENERGY)
     if len(xy) != len(e):

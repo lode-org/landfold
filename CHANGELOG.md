@@ -19,6 +19,10 @@
 - Draw both LJ38 maps with the published chemparseplot package. Both
   scripts read the projected frames in place, so a change of labels or
   colours leaves the coordinates untouched.
+- Share the binned density estimate across the LJ38 comparison scripts.
+  The reference labels in the comparisons use the same ten smooth
+  coordination counts as the sample. The basin coordinate comes from
+  chemparseplot.
 - Keep code samples and BibTeX entries intact in the plain text manual.
 
 ## [0.4.0](https://github.com/lode-org/landfold/tree/v0.4.0) - 2026-12-19

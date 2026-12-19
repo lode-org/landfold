@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=1.26", "rgsafemath>=0.9", "matplotlib>=3.8"]
+# ///
 """4042-min OOS occupancy on Ceriotti vs asinh DECAF chi.
 
 The saturating Switch Torgerson of the same L1 book is a line (lambda2=0).
@@ -7,7 +11,6 @@ Full chi of asinh(L1) is 2-D; OOS of every quenched minimum fills it.
 
 from __future__ import annotations
 
-import importlib.util
 import json
 from pathlib import Path
 
@@ -19,7 +22,6 @@ import numpy as np
 from matplotlib.colors import LinearSegmentedColormap
 
 ROOT = Path(__file__).resolve().parents[1]
-EX = ROOT / "examples" / "cosmo-lj38"
 OUT = ROOT / "docs" / "ceriotti-figs"
 ASINH = Path("/tmp/occ-book/lj38_decaf_oos.proj")
 CER = Path("/tmp/occ-book/lj38_decaf_oos_cer.proj")
@@ -34,13 +36,6 @@ PES = LinearSegmentedColormap.from_list(
 GM_E = -173.928427
 ICO_E = -173.252378
 KT = 0.168
-
-
-def _cf():
-    spec = importlib.util.spec_from_file_location("compose_fes", EX / "compose_fes.py")
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
 
 
 def load_xy(path: Path) -> np.ndarray:
@@ -92,7 +87,8 @@ def paint(ax, gx, gy, fes):
 
 
 def main() -> None:
-    cf = _cf()
+    import lj38_fields as cf
+
     e = np.loadtxt(ENERGY)
     ig = int(np.argmin(e))
     ii = int(np.argmin(np.abs(e - ICO_E)))

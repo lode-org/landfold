@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """JCTC-class FES figures for the public Ceriotti sketch-map sets.
 
-Same construction as examples/cosmo-lj38/compose_fes.py and
-`landfold fes --blur --floor --fmax`: binned KDE, connected body,
-filled contours, F clipped to the paper scale. A raw 80x80 pcolormesh
-of unsmoothed counts is not the panel.
+The comparison plots use a binned kernel density estimate, filled
+contours and a common energy scale. The measured-cell example reads
+counts directly from the Landfold grid.
 """
 
 from __future__ import annotations

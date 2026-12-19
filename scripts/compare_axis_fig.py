@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=1.26", "rgsafemath>=0.9", "matplotlib>=3.8", "chemparseplot>=1.18.2,<2"]
+# ///
 """Exact fcc-ico axis vs Ceriotti TSE occupancy.
 
 ts.all is the transition-state ensemble. Occupancy of those 3451
@@ -10,7 +14,6 @@ readable field E = s1(1-s1), minima at the two refs.
 
 from __future__ import annotations
 
-import importlib.util
 import os
 from pathlib import Path
 
@@ -19,16 +22,14 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+from rgsafemath import blue_norm2_rows
+from chemparseplot.parse.representation import basin_coordinate as basin_xi
+import lj38_fields as cf
+import lj38_refs as refs_mod
 
 ROOT = Path(__file__).resolve().parents[1]
 EX = ROOT / "examples" / "cosmo-lj38"
 OUT = ROOT / "docs" / "ceriotti-figs"
-spec = importlib.util.spec_from_file_location("compose_fes", EX / "compose_fes.py")
-cf = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(cf)
-rspec = importlib.util.spec_from_file_location("lj38_refs", ROOT / "scripts" / "lj38_refs.py")
-refs_mod = importlib.util.module_from_spec(rspec)
-rspec.loader.exec_module(refs_mod)
 
 CLOUD = Path(os.environ.get("AXIS_CLOUD", "/tmp/lj38_axis_cloud.cv"))
 META = Path(os.environ.get("AXIS_META", "/tmp/lj38_axis_meta.csv"))
@@ -41,7 +42,7 @@ def lj_energy(pos: np.ndarray) -> float:
     n = pos.shape[0]
     e = 0.0
     for i in range(n):
-        d = np.linalg.norm(pos[i + 1 :] - pos[i], axis=1)
+        d = blue_norm2_rows(pos[i + 1 :] - pos[i])
         r6 = (1.0 / d) ** 6
         e += 4.0 * float(np.sum(r6 * r6 - r6))
     return e
@@ -99,12 +100,6 @@ def write_cloud() -> None:
     print("wrote", META)
 
 
-def basin_xi(desc, a, b):
-    da = np.linalg.norm(desc - a, axis=1)
-    db = np.linalg.norm(desc - b, axis=1)
-    return da / (da + db)
-
-
 def occ(ax, xy, title, fa, ia):
     gx, gy, fes = cf.kde_fes(xy)
     mesh = ax.contourf(
@@ -142,7 +137,7 @@ def main() -> None:
     cloud = np.loadtxt(CLOUD)
     refs_hd = np.loadtxt(EX / "out" / "lj38_refs.cv")
     xi = basin_xi(cloud, refs_hd[0], refs_hd[1])
-    base = np.loadtxt("/tmp/landfold-cmp-base.proj") if Path("/tmp/landfold-cmp-base.proj").is_file() else np.loadtxt(EX / "out" / "ts.proj")[:, :2]
+    base = np.loadtxt(EX / "out" / "ts.proj", usecols=(0, 1))
     tscv = cf.load_ts_cv(EX / "ts.all")
     fcc0 = cf.match_tip(base, tscv, cf.cn_vector(EX / "lj38_fcc.xyz"))
     ico0 = cf.match_tip(base, tscv, cf.cn_vector(EX / "lj38_ico.xyz"))

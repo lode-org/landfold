@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=1.26", "rgsafemath>=0.9", "matplotlib>=3.8"]
+# ///
 """Attractor-MDS + CN residual layout for the Elja LJ38 packing book.
 
 Steepest-descent attractors on the undirected kNN=12 L1 graph.
@@ -11,7 +15,6 @@ This is a 2-D map of basins of attraction, not a disconnectivity tree.
 
 from __future__ import annotations
 
-import importlib.util
 import json
 from pathlib import Path
 
@@ -20,10 +23,10 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+from rgsafemath import blue_norm2
 from matplotlib.colors import LinearSegmentedColormap
 
 ROOT = Path(__file__).resolve().parents[1]
-EX = ROOT / "examples" / "cosmo-lj38"
 OUT_DOCS = ROOT / "docs" / "ceriotti-figs"
 HIST = Path("/tmp/occ-book/lj38_decaf_e.hist")
 DEST = Path("/tmp/occ-book/cand-attract")
@@ -174,7 +177,7 @@ def place_gm_origin(xy_attr: np.ndarray, gm_k: int, ico_k: int) -> np.ndarray:
     """Translate GM attractor to the origin; rotate ico onto +x."""
     out = xy_attr - xy_attr[gm_k]
     vec = out[ico_k]
-    nrm = float(np.linalg.norm(vec))
+    nrm = float(blue_norm2(vec))
     if nrm < 1e-15:
         return out
     ang = np.arctan2(vec[1], vec[0])
@@ -198,13 +201,6 @@ def basin_residual(hist: np.ndarray, attract: np.ndarray, attractors: np.ndarray
         pca[:, :k] = u[:, :k] * s[:k]
         residual[idx] = RES_SCALE * pca
     return residual
-
-
-def _cf():
-    spec = importlib.util.spec_from_file_location("compose_fes", EX / "compose_fes.py")
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
 
 
 def kde_fes(xy, weights, cf, ngrid=160, sigma=4.0):
@@ -321,13 +317,14 @@ def main() -> None:
     attr_of = np.searchsorted(attractors, attract)
     xy = xy_attr[attr_of] + residual
 
-    sep = float(np.linalg.norm(xy[0] - xy[1]))
-    diam = float(np.linalg.norm(xy.max(0) - xy.min(0)))
+    sep = float(blue_norm2(xy[0] - xy[1]))
+    diam = float(blue_norm2(xy.max(0) - xy.min(0)))
     sep_norm = sep / max(diam, 1e-12)
 
     leftover = (attract != attract[0]) & (attract != attract[1])
 
-    cf = _cf()
+    import lj38_fields as cf
+
     gx, gy, fes = kde_fes(xy, wells, cf)
 
     np.savetxt(DEST / "attract.xy", xy, fmt="%.8e")
