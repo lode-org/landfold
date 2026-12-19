@@ -99,6 +99,28 @@ and refinement settings as =out/ts.proj=. The four structures share a
 common viewing width. Separate xyzrender previews in =out/= use Ar as a
 drawing proxy for the Lennard-Jones sites and hide all bonds.
 
+* Fit the occupancy cost
+
+Which features of the map are supported by measurements? Compare
+=out/lj38_fes.png= with a fit through the occupied bins. From the
+example directory, run
+
+#+begin_src sh
+uv run --script ../../scripts/oos_chemgp.py --out out
+#+end_src
+
+Open =out/lj38_oos_chemgp.png=. The dots locate the observations.
+The prediction extends over the whole plane. The dashed line marks
+relative variance of 0.5. A low predicted cost far from the dots
+is an extrapolation. The FCC and icosahedral labels are projections
+of the actual structures from =out/allrefs.proj=.
+
+The PDF uses the same axes. The NumPy archive
+=out/lj38_oos_chemgp.npz= contains =x=, =y=, =prediction=,
+=relative_variance= and all four projected =references=.
+The variance is scaled over the displayed grid, so its contour
+has no interpretation as a probability of reaching a basin.
+
 * Structure fingerprint of minima
 
 The course zip is a coordination-count TSE. A book of quenched

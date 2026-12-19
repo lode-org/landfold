@@ -23,6 +23,9 @@
   The reference labels in the comparisons use the same ten smooth
   coordination counts as the sample. The basin coordinate comes from
   chemparseplot.
+- Plot the full fit to LJ38 occupancy costs with its uncertainty contour.
+  Save predictions, relative variance and all four projected structures
+  alongside the [map](examples/cosmo-lj38/README.org#fit-the-occupancy-cost).
 - Keep code samples and BibTeX entries intact in the plain text manual.
 
 ## [0.4.0](https://github.com/lode-org/landfold/tree/v0.4.0) - 2026-12-19
