@@ -25,10 +25,29 @@ install -m 755 "${CARGO_TARGET_DIR:-target}/release/landfold" "$out/$cli"
 "${run[@]}" --with 'maturin>=1.7,<2' maturin build --locked --release -i python --out "$out"
 wheels=("$out/landfold-$version-cp312-cp312-"*x86_64.whl)
 [[ ${#wheels[@]} -eq 1 && -f ${wheels[0]} ]]
-"${run[@]}" python - "$out/$cli" "${wheels[0]}" <<'PY'
+"${run[@]}" --with 'wheel>=0.45' python - "$out/$cli" "${wheels[0]}" "$version" <<'PY'
+import json
 from pathlib import Path
+import subprocess
 import sys
+from tempfile import TemporaryDirectory
 from zipfile import ZipFile
+
+# Cargo uses an absolute file URI for the local package in the CycloneDX graph.
+# Rename all references together and let wheel regenerate RECORD.
+wheel = Path(sys.argv[2])
+version = sys.argv[3]
+cli = [sys.executable, "-m", "wheel"]
+with TemporaryDirectory() as work:
+    subprocess.run([*cli, "unpack", "-d", work, wheel], check=True)
+    root = Path(work) / f"landfold-{version}"
+    for report in root.glob("*.dist-info/sboms/*.cyclonedx.json"):
+        source = f"path+{Path.cwd().as_uri()}#{version}"
+        target = f"pkg:cargo/landfold@{version}"
+        contents = report.read_text(encoding="utf-8").replace(source, target)
+        json.loads(contents)
+        report.write_text(contents, encoding="utf-8")
+    subprocess.run([*cli, "pack", "-d", wheel.parent, root], check=True)
 
 def check(name, data):
     for path in (Path.home(), Path.cwd()):
