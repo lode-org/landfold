@@ -13,7 +13,13 @@ cli=landfold-$version-linux-x86_64
 if [[ -z ${CARGO_ENCODED_RUSTFLAGS:-} && -n ${RUSTFLAGS:-} ]]; then
     read -r -a flags <<< "$RUSTFLAGS"
     printf -v CARGO_ENCODED_RUSTFLAGS '%s\x1f' "${flags[@]}"
-    CARGO_ENCODED_RUSTFLAGS=${CARGO_ENCODED_RUSTFLAGS%
+    CARGO_ENCODED_RUSTFLAGS=${CARGO_ENCODED_RUSTFLAGS%$'\x1f'}
+fi
+for mapping in "$HOME=/build" "${CARGO_HOME:-$HOME/.cargo}=/cargo" "$PWD=/landfold"; do
+    CARGO_ENCODED_RUSTFLAGS="${CARGO_ENCODED_RUSTFLAGS:+$CARGO_ENCODED_RUSTFLAGS$'\x1f'}--remap-path-prefix=$mapping"
+done
+export CARGO_ENCODED_RUSTFLAGS
+cargo build --release --locked --bin landfold
 install -m 755 "${CARGO_TARGET_DIR:-target}/release/landfold" "$out/$cli"
 [[ $("$out/$cli" --version) == "landfold $version" ]]
 "${run[@]}" --with 'maturin>=1.7,<2' maturin build --locked --release -i python --out "$out"
@@ -34,38 +40,6 @@ with ZipFile(sys.argv[2]) as archive:
     for member in archive.namelist():
         check(member, archive.read(member))
 PY
-"${run[@]}" --with "${wheels[0]}[chemparseplot]" --with pytest python -m pytest -q tests/python
-(
-    cd "$out"
-    sha256sum "$cli" "${wheels[0]##*/}" > SHA256SUMS
-    sha256sum -c SHA256SUMS
-    readelf --version-info "$cli" | grep -oE 'GLIBC_[0-9.]+' | sort -Vu | tail -1
-)
-\x1f'}
-fi
-for mapping in "$HOME=/build" "${CARGO_HOME:-$HOME/.cargo}=/cargo" "$PWD=/landfold"; do
-    CARGO_ENCODED_RUSTFLAGS="${CARGO_ENCODED_RUSTFLAGS:+$CARGO_ENCODED_RUSTFLAGS
-install -m 755 "${CARGO_TARGET_DIR:-target}/release/landfold" "$out/$cli"
-[[ $("$out/$cli" --version) == "landfold $version" ]]
-"${run[@]}" --with 'maturin>=1.7,<2' maturin build --locked --release -i python --out "$out"
-wheels=("$out/landfold-$version-cp312-cp312-"*x86_64.whl)
-[[ ${#wheels[@]} -eq 1 && -f ${wheels[0]} ]]
-"${run[@]}" --with "${wheels[0]}[chemparseplot]" --with pytest python -m pytest -q tests/python
-(
-    cd "$out"
-    sha256sum "$cli" "${wheels[0]##*/}" > SHA256SUMS
-    sha256sum -c SHA256SUMS
-    readelf --version-info "$cli" | grep -oE 'GLIBC_[0-9.]+' | sort -Vu | tail -1
-)
-\x1f'}--remap-path-prefix=$mapping"
-done
-export CARGO_ENCODED_RUSTFLAGS
-cargo build --release --locked --bin landfold
-install -m 755 "${CARGO_TARGET_DIR:-target}/release/landfold" "$out/$cli"
-[[ $("$out/$cli" --version) == "landfold $version" ]]
-"${run[@]}" --with 'maturin>=1.7,<2' maturin build --locked --release -i python --out "$out"
-wheels=("$out/landfold-$version-cp312-cp312-"*x86_64.whl)
-[[ ${#wheels[@]} -eq 1 && -f ${wheels[0]} ]]
 "${run[@]}" --with "${wheels[0]}[chemparseplot]" --with pytest python -m pytest -q tests/python
 (
     cd "$out"
