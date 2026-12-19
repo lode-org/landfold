@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=1.26", "matplotlib>=3.8", "rgsafemath>=0.9"]
+# ///
 """Three-panel SHEAP energy IDW of the Elja LJ38 / LJ75 / LJ98 books.
 
 Re-paints sheap.xy with the same compact-support kNN IDW as

@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = []
+# ///
 """Dump unique quenched Cartesian minima from a catalog-requests-v5.bin.
 
 Walks length-prefixed Cap'n Proto frames and collects List(Float64) of

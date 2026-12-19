@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = []
+# ///
 """Do not draw stretch occupancy with OOS crystal stars.
 
 ts.all is a TSE. fcc and ico are not in it. Projecting those two

@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=1.26", "matplotlib>=3.8"]
+# ///
 """Switch vs asinh Torgerson of the DECAF occupancy book.
 
 Production map: Ceriotti switch on L1, then Torgerson (y ~ 0).

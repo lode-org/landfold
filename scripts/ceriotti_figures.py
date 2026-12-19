@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=1.26", "matplotlib>=3.8"]
+# ///
 """JCTC-class FES figures for the public Ceriotti sketch-map sets.
 
 The comparison plots use a binned kernel density estimate, filled
