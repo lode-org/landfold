@@ -2,7 +2,7 @@
 name = "landfold"
 version = "0.3.0"
 edition = "2024"
-rust-version = "1.88"
+rust-version = "1.89"
 description = "Landscape And Nonlinear Distance Folding Onto Low Dimensions"
 repository = "https://github.com/lode-org/landfold"
 readme = "README.md"
@@ -51,6 +51,7 @@ plotters = { version = "0.3", optional = true }
 readcon-core = { git = "https://github.com/lode-org/readcon-core.git", tag = "v0.26.0", version = "0.26.0", optional = true }
 hdf5 = { package = "hdf5-metno", version = "0.14.1", optional = true }
 rgdesc-core = { version = "0.1.0", optional = true }
+rgsafemath-core = "0.7"
 
 [dev-dependencies]
 approx = "0.5"

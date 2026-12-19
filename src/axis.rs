@@ -12,6 +12,7 @@
 
 use nalgebra::{DMatrix, SymmetricEigen};
 use ndarray::{Array1, Array2, ArrayView1, ArrayView2};
+use rgsafemath_core::{Sum2, blue_norm2, dot2};
 
 use crate::error::{LandfoldError, Result};
 
@@ -33,8 +34,14 @@ impl AxisModel {
     }
 }
 
-fn dot(a: ArrayView1<f64>, b: ArrayView1<f64>) -> f64 {
-    a.iter().zip(b.iter()).map(|(x, y)| x * y).sum()
+// Form the displacement before the dot product. Two large projections
+// can round to the same value even when the displacement is resolvable.
+fn project_delta(x: ArrayView1<f64>, origin: ArrayView1<f64>, unit: ArrayView1<f64>) -> f64 {
+    let mut acc = Sum2::new();
+    for ((&v, &a), &u) in x.iter().zip(origin).zip(unit) {
+        acc.add_prod(v - a, u);
+    }
+    acc.value()
 }
 
 fn unit_gap(a: ArrayView1<f64>, b: ArrayView1<f64>) -> Result<(Array1<f64>, f64)> {
@@ -43,19 +50,12 @@ fn unit_gap(a: ArrayView1<f64>, b: ArrayView1<f64>) -> Result<(Array1<f64>, f64)
             "axis refs must share a positive dimension",
         ));
     }
-    let mut gap2 = 0.0;
-    for k in 0..a.len() {
-        let e = b[k] - a[k];
-        gap2 += e * e;
-    }
-    if !(gap2 > 0.0) || !gap2.is_finite() {
+    let mut u = Array1::from_iter(b.iter().zip(a).map(|(&x, &y)| x - y));
+    let gap = blue_norm2(u.as_slice().expect("owned displacement"));
+    if gap == 0.0 || !gap.is_finite() {
         return Err(LandfoldError::Msg("axis refs must differ".into()));
     }
-    let gap = gap2.sqrt();
-    let mut u = Array1::<f64>::zeros(a.len());
-    for k in 0..a.len() {
-        u[k] = (b[k] - a[k]) / gap;
-    }
+    u.mapv_inplace(|value| value / gap);
     Ok((u, gap))
 }
 
@@ -97,38 +97,37 @@ pub fn axis_fit(
     let n_res = lowdim - 1;
     let mut residual = Array2::<f64>::zeros((n_res, d));
     if n_res > 0 {
-        let mut r = Array2::<f64>::zeros((n, d));
+        // Store each residual component contiguously for compensated covariance.
+        let mut r = Array2::<f64>::zeros((d, n));
         for i in 0..n {
-            let t = dot(points.row(i), unit.view()) - dot(ref_a, unit.view());
+            let t = project_delta(points.row(i), ref_a, unit.view());
             for k in 0..d {
-                r[(i, k)] = points[(i, k)] - ref_a[k] - t * unit[k];
+                r[(k, i)] = (-t).mul_add(unit[k], points[(i, k)] - ref_a[k]);
             }
         }
-        let mut mean = vec![0.0; d];
-        for i in 0..n {
-            for k in 0..d {
-                mean[k] += r[(i, k)];
+        let scale = r.iter().fold(1.0_f64, |m, x| m.max(x.abs()));
+        if r.iter().any(|x| !x.is_finite()) {
+            return Err(LandfoldError::Msg("axis residual is not finite".into()));
+        }
+        for mut row in r.rows_mut() {
+            let values = row.as_slice_mut().expect("contiguous residual");
+            for x in values.iter_mut() {
+                *x /= scale;
             }
-        }
-        let inv = 1.0 / n as f64;
-        for k in 0..d {
-            mean[k] *= inv;
-        }
-        for i in 0..n {
-            for k in 0..d {
-                r[(i, k)] -= mean[k];
+            let mean = rgsafemath_core::sum2(values) / n as f64;
+            for x in values {
+                *x -= mean;
             }
         }
         let mut cov = DMatrix::<f64>::zeros(d, d);
-        for i in 0..n {
-            for p in 0..d {
-                for q in 0..=p {
-                    let v = r[(i, p)] * r[(i, q)];
-                    cov[(p, q)] += v;
-                    if p != q {
-                        cov[(q, p)] += v;
-                    }
-                }
+        for p in 0..d {
+            for q in 0..=p {
+                let v = dot2(
+                    r.row(p).as_slice().expect("contiguous residual"),
+                    r.row(q).as_slice().expect("contiguous residual"),
+                );
+                cov[(p, q)] = v;
+                cov[(q, p)] = v;
             }
         }
         let eigen = SymmetricEigen::new(cov);
@@ -136,7 +135,7 @@ pub fn axis_fit(
         pairs.sort_by(|a, c| c.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
         for j in 0..n_res {
             let (ev, idx) = pairs[j];
-            if !(ev > 1e-14) || !ev.is_finite() {
+            if !(ev > 1e-14 / scale / scale) || !ev.is_finite() {
                 continue;
             }
             let mut flip = 1.0;
@@ -176,18 +175,15 @@ pub fn axis_project(model: &AxisModel, points: ArrayView2<f64>) -> Result<Array2
     let mut out = Array2::<f64>::zeros((n, low));
     for i in 0..n {
         let row = points.row(i);
-        let mut t = 0.0;
-        for k in 0..d {
-            t += (row[k] - model.origin[k]) * model.unit[k];
-        }
+        let t = project_delta(row, model.origin.view(), model.unit.view());
         out[(i, 0)] = t / model.gap;
-        if low > 1 {
+        for (j, axis) in model.residual.rows().into_iter().enumerate() {
+            let mut projection = Sum2::new();
             for k in 0..d {
-                let rk = row[k] - model.origin[k] - t * model.unit[k];
-                for j in 0..model.residual.nrows() {
-                    out[(i, 1 + j)] += rk * model.residual[(j, k)];
-                }
+                let rk = (-t).mul_add(model.unit[k], row[k] - model.origin[k]);
+                projection.add_prod(rk, axis[k]);
             }
+            out[(i, 1 + j)] = projection.value();
         }
         for j in 0..low {
             if !out[(i, j)].is_finite() {

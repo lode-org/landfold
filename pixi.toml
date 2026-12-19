@@ -10,7 +10,7 @@ test = "echo 'run cargo test on rg.terra, not locally'"
 fmt = "cargo fmt --all -- --check"
 
 [dependencies]
-rust = ">=1.88,<2"
+rust = ">=1.89,<2"
 
 [feature.docs.dependencies]
 python = ">=3.11,<3.15"
