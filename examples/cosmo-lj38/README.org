@@ -110,8 +110,8 @@ uv run --script ../../scripts/oos_chemgp.py --out out
 #+end_src
 
 Open =out/lj38_oos_chemgp.png=. The dots locate the observations.
-The prediction extends over the whole plane. The dashed line marks
-relative variance of 0.5. A low predicted cost far from the dots
+The prediction extends over the whole plane. The dashed contours mark
+relative variance at 0.05, 0.50 and 0.95. A low predicted cost far from the dots
 is an extrapolation. The FCC and icosahedral labels are projections
 of the actual structures from =out/allrefs.proj=.
 
