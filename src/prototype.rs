@@ -73,6 +73,17 @@ pub fn collapse_prototypes(
 /// merges modes that finish within half a bandwidth. Each input row gets one
 /// label. `weights` defaults to one per row. A zero scale, or a zero
 /// bandwidth fraction, returns the prototype labels without shifting.
+///
+/// ```
+/// use landfold::gaussian_prototype_partition;
+/// use ndarray::array;
+///
+/// for unit in [1e-200, 1.0, 1e200] {
+///     let points = array![[0., 0.], [0., 0.25], [0., 3.], [0., 3.25]] * unit;
+///     let labels = gaussian_prototype_partition(points.view(), None, 0.0, 0.25).unwrap();
+///     assert_eq!(labels, [0, 0, 1, 1]);
+/// }
+/// ```
 pub fn gaussian_prototype_partition(
     points: ArrayView2<f64>,
     weights: Option<&[f64]>,

@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.4.1](https://github.com/lode-org/landfold/tree/v0.4.1) - 2026-12-19
+
+- Keep Gaussian prototype labels unchanged when a descriptor is expressed
+  in very small or very large units. Centre the coordinates before scaling
+  so a constant column cannot hide a small separation along another axis.
+  The [worked example](https://landfold.rgoswami.me/getting-started.html)
+  follows two pairs across three choices of units.
+- Use relative weights for mean shift. A sum larger than the floating-point
+  range no longer changes the partition.
+- Use the scaled norm in rgsafemath-core 0.9 for the HiGHS gradient check.
+- Keep code samples and BibTeX entries intact in the plain text manual.
+
 ## [0.4.0](https://github.com/lode-org/landfold/tree/v0.4.0) - 2026-12-19
 
 - Use rgsafemath for Euclidean distances, angles and compensated sums.

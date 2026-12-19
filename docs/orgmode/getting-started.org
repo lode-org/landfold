@@ -6,7 +6,7 @@
 
 * Install
 
-[[https://landfold.rgoswami.me/downloads/v0.4.0/][Download the Linux command line program or the CPython 3.12 wheel]].
+[[https://landfold.rgoswami.me/downloads/v0.4.1/][Download the Linux command line program or the CPython 3.12 wheel]].
 The download page includes the checksums and the installation commands.
 
 For a source build, use Rust 1.89 or newer from the repository root.
@@ -35,6 +35,30 @@ for unit in (1e-200, 1.0, 1e200):
 
 Each call gives five after dividing by the unit. The same distance
 enters the two reference distances for the basin coordinate.
+
+** Cluster a set of descriptors
+
+Four structures sit in two close pairs. Changing the unit of length
+should leave the pairs together. Here the bandwidth is a quarter of
+the largest distance from the centre of the cloud. The first zero
+asks Landfold to combine only exact duplicates.
+
+#+begin_src rust
+use landfold::gaussian_prototype_partition;
+use ndarray::array;
+
+for unit in [1e-200, 1.0, 1e200] {
+    let points = array![[0., 0.], [0., 0.25], [0., 3.], [0., 3.25]] * unit;
+    let labels = gaussian_prototype_partition(points.view(), None, 0.0, 0.25).unwrap();
+    assert_eq!(labels, [0, 0, 1, 1]);
+}
+#+end_src
+
+The first pair has label 0 and the second has label 1 in all three
+units. The bandwidth and the duplicate tolerance in this function
+are fractions of the cloud radius. The lower-level Rust function
+=collapse_prototypes= takes an absolute tolerance in the units of the
+descriptors.
 
 ** Package a Linux release
 
