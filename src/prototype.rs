@@ -608,6 +608,28 @@ mod tests {
     }
 
     #[test]
+    fn subset_medoid_ignores_a_constant_coordinate_and_unselected_extrema() {
+        let points = Array2::from_shape_fn((11, 2), |(i, j)| match (i, j) {
+            (10, _) => -f64::MAX,
+            (_, 0) => 2.0_f64.powi(500),
+            _ => i as f64,
+        });
+        let subset: Vec<_> = (0..10).rev().collect();
+        assert_eq!(subset_medoid(points.view(), &subset, None).unwrap(), 4);
+        let scores: Vec<_> = (0..11).map(|i| i as f64).collect();
+        let chosen = subset_medoid(points.view(), &subset, Some(&scores)).unwrap();
+        assert_eq!(chosen, 5);
+    }
+
+    #[test]
+    fn subset_medoid_compares_distances_beyond_the_float_limit() {
+        let m = f64::MAX;
+        let points = array![[-m, -m], [m, m], [m, -m], [-m, m], [0.9 * m, 0.9 * m]];
+        let chosen = subset_medoid(points.view(), &[0, 1, 2, 3, 4], None).unwrap();
+        assert_eq!(chosen, 4);
+    }
+
+    #[test]
     fn subset_medoid_rejects_empty_repeated_and_out_of_range_indices() {
         let points = array![[0.0], [1.0]];
         assert!(subset_medoid(points.view(), &[], None).is_err());
