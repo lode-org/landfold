@@ -95,3 +95,27 @@ Energies enter this layout directly. Their separation here cannot establish the 
 The input geometries are adapted from [[https://github.com/lab-cosmo/sampling-tutorial/tree/bf9b1018215102021847ffb374706defbbe0c16e/ex5][Michele Ceriotti's exercise 5]].
 The illustrations are available under [[https://creativecommons.org/licenses/by-sa/4.0/][CC BY-SA 4.0]].
 [[https://landfold.rgoswami.me/references][Find the papers and download the references]].
+
+* Compare stored descriptor tables
+
+The research driver in [[file:../../scripts/occ_book_soap_chi.py][occ_book_soap_chi.py]] accepts a NumPy table of
+24 descriptor columns and one energy per row in =lj38.energy=. It uses
+the ordering of the minima collection with the lowest energy at row
+zero and the icosahedral reference at row 40. Row numbers start at
+zero. The 64-structure exercise above has its own ordering.
+
+Set =SOAP_CHI_BOOK= to the directory containing the energies,
+=SOAP_CHI_FP= to the descriptor file and =SOAP_CHI_DEST= to a new
+output directory. Run in the allocation containing the release
+executable. For an embedding from the transformed distances use
+
+#+begin_src sh
+SOAP_CHI_INIT=asinh uv run --script scripts/occ_book_soap_chi.py
+#+end_src
+
+The script uses =LANDFOLD= from the environment. With the variable
+unset it computes a classical multidimensional scaling embedding.
+Check =engine= in =scores.json= for the method used. The score and
+=soap_chi.xy= always refer to the embedding. Setting =SOAP_CHI_SEAT= to
+one requests a separate illustration with the icosahedral marker moved
+to a nearby minimum when the grid contains a suitable well.

@@ -32,6 +32,9 @@
 - Compute lengths in the research scripts with the same scaled reduction
   as the examples. The scripts declare their Python dependencies for
   `uv run --script`, including rgsafemath for vectors and rows.
+- Run the SOAP comparison with the installed executable and the tracked
+  descriptor routines. Keep the projected coordinates for the energy
+  scores. A requested illustration with a moved marker has its own file.
 - Keep code samples and BibTeX entries intact in the plain text manual.
 
 ## [0.4.0](https://github.com/lode-org/landfold/tree/v0.4.0) - 2026-12-19
