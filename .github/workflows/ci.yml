@@ -2,13 +2,17 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
   pull_request:
     branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: landfold-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref == 'refs/heads/develop' }}
 
 env:
   CMAKE_POLICY_VERSION_MINIMUM: "3.5"
@@ -25,6 +29,8 @@ jobs:
             cargo_args: ""
           - name: minimal
             cargo_args: --no-default-features
+          - name: descriptors
+            cargo_args: --features rgdesc
           - name: readcon
             cargo_args: --features readcon
           - name: chemfiles-hdf5
