@@ -486,6 +486,21 @@ mod tests {
     }
 
     #[test]
+    fn only_relative_weights_matter_for_strided_rows() {
+        let data = array![[0.0, 50.0], [1.0, 30.0], [0.35, 20.0]];
+        let rows = data.slice(ndarray::s![.., 0..1]);
+        for peak in [1.0, 1.0e-200, f64::MAX] {
+            let equal = gaussian_prototype_partition(rows, Some(&[peak; 3]), 0.0, 0.35).unwrap();
+            assert_eq!(equal[0], equal[2]);
+            assert_ne!(equal[0], equal[1]);
+
+            let weights = [peak / 80.0, peak, peak / 80.0];
+            let heavy = gaussian_prototype_partition(rows, Some(&weights), 0.0, 0.35).unwrap();
+            assert_eq!(heavy, [0, 0, 0]);
+        }
+    }
+
+    #[test]
     fn identical_rows_are_one_class() {
         let points = Array2::from_elem((4, 2), 1.5);
         let labels = gaussian_prototype_partition(points.view(), None, 1.0e-9, 0.025).unwrap();
