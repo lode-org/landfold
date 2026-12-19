@@ -117,6 +117,31 @@ Data adapted from M. Ceriotti, [[https://github.com/lab-cosmo/sampling-tutorial/
 The maps, coordination histograms and rendered structures are available
 under [[https://creativecommons.org/licenses/by-sa/4.0/][CC BY-SA 4.0]].
 
+** Does the number of workers change the map?
+
+A line search compares stresses at nearby coordinates. Even a small
+change in the order of addition can change which step it takes. The
+parallel calculation groups pairs by row and combines the partial
+stresses, weights and gradients in a fixed order with =Sum2= from
+[[https://rgsafemath.rgoswami.me/][rgsafemath]].
+
+Run this check from =examples/cosmo-lj38= with the same executable
+on the path. It reads the 200 landmarks in =out/lj38.lm= and repeats
+the 40 optimisation steps with one worker and with two.
+
+#+begin_src sh
+for n in 1 2; do
+  RAYON_NUM_THREADS=$n landfold embed -D 10 -d 2 -w \
+    --fun-hd ceriotti,5,8,1 --fun-ld ceriotti,5,2,2 \
+    --preopt 40 < out/lj38.lm > "out/workers-$n.ld"
+done
+cmp out/workers-1.ld out/workers-2.ld
+#+end_src
+
+An empty response from =cmp= means the two files agree byte for byte.
+This checks the scheduling of a single build on one machine. Different
+compilers or processors may produce different floating-point results.
+
 * Python feature
 
 Optional CPython module (=embed_euclid=, =project_euclid=,

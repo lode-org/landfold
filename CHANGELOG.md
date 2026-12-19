@@ -12,6 +12,9 @@
   range. The tie tolerance stays in the original units.
 - Use relative weights for mean shift. A sum larger than the floating-point
   range no longer changes the partition.
+- Combine partial stresses, weights and gradients in fixed row order
+  with compensated sums from rgsafemath. The LJ38 example includes a
+  [check with one and two workers](https://landfold.rgoswami.me/getting-started.html#does-the-number-of-workers-change-the-map).
 - Use the scaled norm in rgsafemath-core 0.9 for the HiGHS gradient check.
 - Use scaled norms for the four LJ38 reference fingerprints, the largest
   residual force and the separation between sorted pair spectra. The force
