@@ -421,6 +421,33 @@ mod tests {
     }
 
     #[test]
+    fn prototype_labels_do_not_depend_on_the_descriptor_unit() {
+        for unit in [1.0, 1e-200, 1e200] {
+            let rows = array![[0.0, 0.0], [0.0, 0.25], [0.0, 3.0], [0.0, 3.25]] * unit;
+            let result = gaussian_prototype_partition(rows.view(), None, 0.0, 0.25).unwrap();
+            assert_eq!(result, [0, 0, 1, 1], "length unit {unit:e}");
+            let distinct = collapse_prototypes(rows.view(), None, 0.1 * unit).unwrap();
+            assert_eq!(distinct.counts, [1, 1, 1, 1]);
+        }
+        // Binary units put both gaps exactly on the inclusive cutoff.
+        for unit in [1.0, 2.0_f64.powi(-664), 2.0_f64.powi(664)] {
+            let rows = array![[0.0, 0.0], [0.0, 0.25], [0.0, 3.0], [0.0, 3.25]] * unit;
+            let pairs = collapse_prototypes(rows.view(), None, 0.25 * unit).unwrap();
+            assert_eq!(pairs.counts, [2, 2]);
+        }
+    }
+
+    #[test]
+    fn prototype_radius_ignores_constant_columns_at_the_float_limit() {
+        let rows = array![[f64::MAX, 0.0], [f64::MAX, 0.0], [f64::MAX, 1.0e-200]];
+        let labels = gaussian_prototype_partition(rows.view(), None, 0.0, 0.05).unwrap();
+        assert_eq!(labels, [0, 0, 1]);
+        let opposite = array![[-f64::MAX], [0.0], [f64::MAX]];
+        let labels = gaussian_prototype_partition(opposite.view(), None, 0.0, 0.1).unwrap();
+        assert_eq!(labels, [0, 1, 2]);
+    }
+
+    #[test]
     fn duplicates_share_a_label_and_a_distant_row_does_not() {
         let points = array![[0.0, 0.0], [0.0, 0.0], [4.0, 0.0]];
         let labels = gaussian_prototype_partition(points.view(), None, 0.0, 0.05).unwrap();
