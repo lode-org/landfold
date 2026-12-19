@@ -106,8 +106,9 @@ mod tests {
             })
             .collect();
         let z = [1u32, 6, 7];
-        let mat = featurize_soap_trajectory(&frames, Some(&z), CellSpec::Free, SoapConfig::default())
-            .unwrap();
+        let mat =
+            featurize_soap_trajectory(&frames, Some(&z), CellSpec::Free, SoapConfig::default())
+                .unwrap();
         assert_eq!(mat.nrows(), 6);
         assert!(mat.ncols() > 0);
         assert!(mat.iter().all(|v| v.is_finite()));
