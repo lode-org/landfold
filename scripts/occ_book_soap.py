@@ -231,11 +231,17 @@ def pca2(x: np.ndarray, zscore: bool = False) -> tuple[np.ndarray, np.ndarray]:
 
 
 def pairwise_l2(x: np.ndarray) -> np.ndarray:
-    nrm = np.einsum("ij,ij->i", x, x)
-    d2 = nrm[:, None] + nrm[None, :] - 2.0 * (x @ x.T)
-    np.maximum(d2, 0.0, out=d2)
-    np.fill_diagonal(d2, 0.0)
-    return np.sqrt(d2, dtype=float)
+    """Subtract descriptors before reducing so a large common offset cancels."""
+    table = np.asarray(x, dtype=float)
+    if table.ndim != 2:
+        raise ValueError("Expected one descriptor vector per row")
+    distances = np.empty((len(table), len(table)), dtype=float)
+    # Keep a block of differences near 16 MiB for the full minima set.
+    block = max(1, (16 << 20) // max(table.nbytes, 1))
+    for start in range(0, len(table), block):
+        rows = slice(start, start + block)
+        distances[rows] = blue_norm2_rows(table[rows, None, :] - table[None, :, :])
+    return distances
 
 
 def torgerson(dist: np.ndarray, dim: int = 2) -> tuple[np.ndarray, np.ndarray]:

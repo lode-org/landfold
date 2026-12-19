@@ -126,15 +126,14 @@ def farthest_on_d(dist: np.ndarray, nland: int, must) -> np.ndarray:
 
 def stress_asinh(xy: np.ndarray, dist: np.ndarray, sigma: float) -> float:
     """Kruskal-style chi^2 of landfold asinh F(D) vs F(d)."""
-    d = np.sqrt(((xy[:, None, :] - xy[None, :, :]) ** 2).sum(-1))
+    d = soap.pairwise_l2(xy)
     np.fill_diagonal(d, 0.0)
     fd = np.arcsinh(dist / sigma) / ASINH_NORM
     fd_ld = np.arcsinh(d / sigma) / ASINH_NORM
     np.fill_diagonal(fd, 0.0)
     np.fill_diagonal(fd_ld, 0.0)
-    num = float(((fd - fd_ld) ** 2).sum())
-    den = float((fd**2).sum())
-    return num / den if den > 0 else float("nan")
+    den = blue_norm2(fd)
+    return (blue_norm2(fd - fd_ld) / den) ** 2 if den > 0 else float("nan")
 
 
 def parse_stress(err_text: str) -> float | None:
