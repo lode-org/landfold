@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.4.0](https://github.com/lode-org/landfold/tree/v0.4.0) - 2026-12-19
+
+- Use rgsafemath for Euclidean distances, angles and compensated sums.
+  Axis coordinates, basin probabilities and field predictions keep their
+  scale when the units of a trajectory change. Strided inputs work too.
+- Resolve symmetric sketch-map landmarks without collapsing a regular
+  triangle to a single point.
+- Build with Rust 1.89 or newer. Exercise the optional descriptor, readcon,
+  Chemfiles and HDF5 paths alongside the Python bindings.
+- Open the searchable references and the release statistics from the
+  [manual](https://landfold.rgoswami.me/). The reading control keeps
+  the scientific notation and figures in place.
+
 ## [0.3.0](https://github.com/lode-org/landfold/tree/v0.3.0) - 2026-12-16
 
 - Add optional trajectory featurization (`--features rgdesc`).

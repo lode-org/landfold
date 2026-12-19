@@ -7,6 +7,8 @@
 - Sitemap: https://landfold.rgoswami.me/sitemap.xml
 - Repository: https://github.com/lode-org/landfold
 - License: MIT
+- Linux CLI, CPython 3.12 wheel and checksums: https://landfold.rgoswami.me/downloads/v0.4.0/
+- Distance and summation routines: https://rgsafemath.rgoswami.me/
 - Release counts and their scope: https://landfold.rgoswami.me/stats.html
 - Machine-readable snapshot: https://landfold.rgoswami.me/_static/stats.json
 

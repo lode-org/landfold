@@ -4,14 +4,37 @@
 #+DESCRIPTION: Build and run landfold
 #+STATUS: Active
 
-* Build
+* Install
 
-Compile on a remote builder, not a laptop:
+[[https://landfold.rgoswami.me/downloads/v0.4.0/][Download the Linux command line program or the CPython 3.12 wheel]].
+The download page includes the checksums and the installation commands.
+
+For a source build, use Rust 1.89 or newer from the repository root.
 
 #+begin_src sh
-cargo test --release
-cargo build --release --bins
+cargo test --locked --release
+cargo build --locked --release --bins
 #+end_src
+
+** Check the units
+
+Two structures separated by three units along one axis and four along
+another are five units apart. Squaring those differences directly loses
+that distance for very small or very large coordinates. Landfold uses
+the scaled norm in [[https://rgsafemath.rgoswami.me/][rgsafemath]] for this calculation.
+
+#+begin_src python
+import landfold as lf
+import numpy as np
+
+for unit in (1e-200, 1.0, 1e200):
+    points = np.array([[0., 0.], [3., 4.]]) * unit
+    distance = lf.pairwise_euclid(points)[0, 1]
+    np.testing.assert_allclose(distance / unit, 5., rtol=1e-14)
+#+end_src
+
+Each call gives five after dividing by the unit. The same distance
+enters the two reference distances for the basin coordinate.
 
 * Map 3,451 structures
 

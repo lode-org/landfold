@@ -12,6 +12,10 @@ randomised pair search, Gram-matrix Euclidean distances.
 #+ATTR_HTML: :alt landfold :width 360
 [[file:branding/logo/landfold-logo-light.svg]]
 
+[[https://landfold.rgoswami.me/downloads/v0.4.0/][Download the Linux CLI or CPython 3.12 wheel]] or build from source with
+Rust 1.89 or newer. The [[https://landfold.rgoswami.me/getting-started.html][distance example]] checks the same geometry across
+400 orders of magnitude with [[https://rgsafemath.rgoswami.me/][rgsafemath]].
+
 * CLI
 
 #+begin_src sh
