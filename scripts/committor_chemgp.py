@@ -1,122 +1,162 @@
-#!/usr/bin/env python3
-"""ChemGP of the committor on the landfold plane.
-
-ts.all column 2 is p_B from the course committor analysis. Occupancy
-of the TSE is the wrong field. The MethodsX picture is p_B(s1, s2)
-plus GP variance.
-"""
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = [
+#   "chemparseplot[neb,plot]>=1.18.2,<2",
+#   "rgpycrumbs>=1.18.2,<2",
+#   "numpy>=1.26",
+#   "scipy>=1.11",
+#   "jax",
+# ]
+# ///
+"""Compare measured LJ38 committors with an IMQ Gaussian process on the log odds."""
 
 from __future__ import annotations
 
+import argparse
+import os
 from pathlib import Path
 
 import matplotlib
+import numpy as np
+from scipy.special import expit, logit
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-import numpy as np
+from matplotlib.colors import LinearSegmentedColormap
+
+os.environ.setdefault("JAX_ENABLE_X64", "True")
 
 ROOT = Path(__file__).resolve().parents[1]
 EX = ROOT / "examples" / "cosmo-lj38"
 OUT = ROOT / "docs" / "ceriotti-figs"
+INK = "#122e3e"
+TEXT = "#3e5862"
+PAPER = "#fcfcf8"
+COLOURS = LinearSegmentedColormap.from_list(
+    "commitment", ["#17458a", "#4691bb", "#f4e9c6", "#e88547", "#ac2c23"]
+)
+
+
+def observations():
+    """Check frame order against the descriptors consumed by the projection."""
+    ts = np.loadtxt(EX / "ts.all", ndmin=2)
+    xy = np.loadtxt(EX / "out" / "ts.proj", ndmin=2)
+    cv = np.loadtxt(EX / "out" / "ts.cv", ndmin=2)
+    if xy.shape != (len(ts), 2) or not np.isfinite(xy).all():
+        raise ValueError("Expected two projected coordinates per frame")
+    if not np.array_equal(cv, ts[:, 2:12]):
+        raise ValueError("Projection input must match the order of the committor measurements")
+    pb = ts[:, 1]
+    if not np.all((pb >= 0) & (pb <= 1)):
+        raise ValueError("Expected the committor in [0, 1]")
+    return xy, pb, cv
+
+
+def fit_log_odds(xy, pb):
+    """Fit once and use that surface for the log odds, probabilities and variance."""
+    from chemparseplot.plot.neb import plot_landscape_surface
+
+    pick = np.random.default_rng(1).choice(len(pb), min(400, len(pb)), replace=False)
+    z = logit(np.clip(pb[pick], 0.001, 0.999))
+    low, high = xy.min(axis=0), xy.max(axis=0)
+    pad = 0.06 * (high - low)
+    fig, ax = plt.subplots(figsize=(6.4, 5.2), dpi=180)
+    field = plot_landscape_surface(
+        ax, *xy[pick].T, None, None, z, method="imq", project_path=False,
+        xlim=(low[0] - pad[0], high[0] + pad[0]),
+        ylim=(low[1] - pad[1], high[1] + pad[1]),
+        rbf_smooth=0.1 * max(high - low), variance_threshold=0.5,
+        color_observations=True, cmap=COLOURS, show_pts=True,
+    )
+    for grid in (field.values, field.relative_variance):
+        if grid is None or not np.isfinite(grid).all():
+            raise ValueError("Need a full prediction and relative variance grid")
+    ax.set(xlabel=r"$s_1$", ylabel=r"$s_2$", title="Log odds of reaching B first", aspect="equal")
+    fig.colorbar(plt.cm.ScalarMappable(field.norm, COLOURS), ax=ax, label=r"$\log[p_B/(1-p_B)]$")
+    fig.tight_layout()
+    return fig, field, pick
+
+
+def compare(xy, pb, field, pick):
+    """Use identical map limits, aspect ratios and probability scales on both sides."""
+    probability = expit(field.values)
+    fig = plt.figure(figsize=(12.4, 7.2), facecolor=PAPER)
+    fig.text(0.054, 0.922, "Which basin does the cluster reach?", size=23, weight="bold")
+    fig.text(0.945, 0.925, "LJ38   /   TRANSITION STATES", ha="right",
+             size=10, weight="bold", color=TEXT)
+    fig.text(0.055, 0.867, "Colour gives the probability of reaching basin B first.",
+             size=13, color=TEXT)
+    axes = [fig.add_axes([x, 0.237, 0.403, 0.492]) for x in (0.075, 0.563)]
+    for axis in axes:
+        axis.set(xlim=(field.x.min(), field.x.max()), ylim=(field.y.min(), field.y.max()),
+                 aspect="equal", xlabel=r"$s_1$", ylabel=r"$s_2$")
+        axis.set_facecolor("#edf1ef")
+        axis.tick_params(length=0, pad=4, labelsize=10)
+        axis.spines[:].set_visible(False)
+    axes[0].set_title(f"{len(pb):,} measured frames", loc="left", weight="bold", pad=13, size=14)
+    axes[1].set_title(f"Gaussian process  /  {len(pick)} training frames",
+                      loc="left", weight="bold", pad=13, size=14)
+    axes[0].scatter(*xy.T, c=pb, s=10, cmap=COLOURS, vmin=0, vmax=1,
+                    linewidths=0.15, edgecolors=PAPER)
+    mesh = axes[1].pcolormesh(field.x, field.y, probability, shading="nearest",
+                              cmap=COLOURS, vmin=0, vmax=1, rasterized=True)
+    axes[1].scatter(*xy[pick].T, s=3, color=INK, edgecolors=PAPER, linewidths=0.25)
+    contours = axes[1].contour(field.x, field.y, field.relative_variance,
+                               levels=[0.05, 0.5, 0.95], colors=INK, linestyles="dashed",
+                               linewidths=0.85)
+    axes[1].clabel(contours, fmt="%g", fontsize=9, inline_spacing=4)
+    cax = fig.add_axes([0.077, 0.117, 0.392, 0.018])
+    bar = fig.colorbar(mesh, cax=cax, orientation="horizontal", ticks=np.linspace(0, 1, 5))
+    bar.outline.set_visible(False)
+    bar.ax.tick_params(length=0, labelsize=10)
+    fig.text(0.56, 0.133, "Dashed lines mark relative variance in the log odds.", size=11)
+    fig.text(0.56, 0.094, "Predictions away from the dots are extrapolations.", size=11, color=TEXT)
+    fig.text(0.055, 0.026, "Data adapted from Michele Ceriotti  ·  Statistical methods in atomistic "
+             "computer simulations, exercise 5  ·  CC BY-SA 4.0", size=9, color=TEXT)
+    return fig, probability
 
 
 def main() -> None:
-    ts = np.loadtxt(EX / "ts.all")
-    xy = np.loadtxt(EX / "out" / "ts.proj")
-    if ts.shape[0] != xy.shape[0]:
-        raise SystemExit(f"row mismatch ts.all {ts.shape[0]} vs ts.proj {xy.shape[0]}")
-    pb = ts[:, 1]
-    desc = ts[:, 2:12]
-    s1, s2 = xy[:, 0], xy[:, 1]
-    print(
-        "pB",
-        f"n={pb.size}",
-        f"min={pb.min():.3f}",
-        f"max={pb.max():.3f}",
-        f"mean={pb.mean():.3f}",
-        f"median={np.median(pb):.3f}",
-        f"frac0={np.mean(pb == 0):.3f}",
-        f"frac1={np.mean(pb == 1):.3f}",
-    )
-    left = s1 < 0.0
-    right = s1 >= 0.0
-    print(f"left <0  n={left.sum()}  <pB>={pb[left].mean():.3f}  med={np.median(pb[left]):.3f}")
-    print(
-        f"right>=0 n={right.sum()}  <pB>={pb[right].mean():.3f}  med={np.median(pb[right]):.3f}"
-    )
-    # ξ vs fcc/ico: take extreme n6 (col 2 of desc is n6-ish, index 2 of cv is n6)
-    # refs: rows nearest the published structures if present, else min/max n6
-    n6 = desc[:, 2]
-    ref_a = desc[np.argmax(n6)]
-    ref_b = desc[np.argmin(n6)]
-    da = np.linalg.norm(desc - ref_a, axis=1)
-    db = np.linalg.norm(desc - ref_b, axis=1)
-    xi = da / (da + db)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, default=OUT, help="directory for maps and arrays")
+    args = parser.parse_args()
+    if not (EX / "out" / "ts.proj").is_file():
+        parser.error("run examples/cosmo-lj38/run.sh to project the frames")
+
+    from chemparseplot.parse.representation import basin_coordinate
+
+    xy, pb, desc = observations()
+    refs = np.loadtxt(EX / "lj38_refs.cv")
+    xi = basin_coordinate(desc, refs[0], refs[1])
     print(f"xi vs pB corr {np.corrcoef(xi, pb)[0, 1]:.3f}")
-    print(f"s1 vs pB corr {np.corrcoef(s1, pb)[0, 1]:.3f}")
-    print(f"s2 vs pB corr {np.corrcoef(s2, pb)[0, 1]:.3f}")
+    for n, column in enumerate(xy.T, 1):
+        print(f"s{n} vs pB corr {np.corrcoef(column, pb)[0, 1]:.3f}")
 
-    OUT.mkdir(parents=True, exist_ok=True)
+    args.out.mkdir(parents=True, exist_ok=True)
     fig, ax = plt.subplots(figsize=(5.6, 4.6), dpi=170, facecolor="white")
-    sc = ax.scatter(s1, s2, c=pb, s=6, cmap="coolwarm", vmin=0.0, vmax=1.0, linewidths=0)
-    fig.colorbar(sc, ax=ax, fraction=0.046, pad=0.04).set_label(r"$p_B$")
-    ax.set_xlabel(r"$s_1$")
-    ax.set_ylabel(r"$s_2$")
-    ax.set_aspect("equal", adjustable="box")
-    ax.set_title("LJ38 TSE, committor on the landfold plane")
+    dots = ax.scatter(*xy.T, c=pb, s=6, cmap=COLOURS, vmin=0, vmax=1, linewidths=0)
+    fig.colorbar(dots, ax=ax, fraction=0.046, pad=0.04, label=r"$p_B$")
+    ax.set(xlabel=r"$s_1$", ylabel=r"$s_2$", aspect="equal", title="Measured LJ38 committor")
     fig.tight_layout()
-    fig.savefig(OUT / "lj38_committor_scatter.png")
+    fig.savefig(args.out / "lj38_committor_scatter.png")
     plt.close(fig)
 
-    from chemparseplot.parse.representation import EnergyRepresentation
-    from chemparseplot.plot.representation import plot_energy
-
-    rng = np.random.default_rng(1)
-    if pb.size > 400:
-        pick = rng.choice(pb.size, size=400, replace=False)
-    else:
-        pick = np.arange(pb.size)
-    # Committor is in [0, 1]. Fit logit, invert, clip. An unbounded
-    # value-IMQ of p_B itself walks outside the interval.
-    eps = 1e-3
-    y_fit = np.log((np.clip(pb[pick], eps, 1.0 - eps)) / (1.0 - np.clip(pb[pick], eps, 1.0 - eps)))
-    rep = EnergyRepresentation.from_mapping(
-        {
-            "schema": "chemparseplot.energy.v1",
-            "x": s1[pick],
-            "y": s2[pick],
-            "energy": y_fit,
-            "frame": "landfold",
-            "xlabel": r"$s_1$",
-            "ylabel": r"$s_2$",
-            "metadata": {"field": "committor_logit"},
-        }
-    )
-    fig = plot_energy(rep, method="rbf", clabel=r"$\mathrm{logit}\,p_B$", show_pts=True)
-    fig.savefig(OUT / "lj38_committor_chemgp_logit.png")
+    fig, field, pick = fit_log_odds(xy, pb)
+    fig.savefig(args.out / "lj38_committor_chemgp_logit.png")
     plt.close(fig)
-
-    from scipy.interpolate import Rbf
-
-    rbf = Rbf(s1[pick], s2[pick], y_fit, function="multiquadric", smooth=1.0)
-    gx = np.linspace(s1.min() - 0.5, s1.max() + 0.5, 160)
-    gy = np.linspace(s2.min() - 0.5, s2.max() + 0.5, 140)
-    xx, yy = np.meshgrid(gx, gy)
-    zz = 1.0 / (1.0 + np.exp(-np.clip(rbf(xx, yy), -20.0, 20.0)))
-    fig, ax = plt.subplots(figsize=(5.6, 4.6), dpi=170, facecolor="white")
-    cf = ax.contourf(xx, yy, zz, levels=16, cmap="coolwarm", vmin=0.0, vmax=1.0)
-    ax.scatter(s1[pick], s2[pick], c="k", s=4, linewidths=0, alpha=0.35)
-    fig.colorbar(cf, ax=ax, fraction=0.046, pad=0.04).set_label(r"$p_B$")
-    ax.set_xlabel(r"$s_1$")
-    ax.set_ylabel(r"$s_2$")
-    ax.set_aspect("equal", adjustable="box")
-    ax.set_title("ChemGP of $p_B$ (logit IMQ, inverted)")
-    fig.tight_layout()
-    fig.savefig(OUT / "lj38_committor_chemgp.png")
-    plt.close(fig)
-    print("wrote", OUT / "lj38_committor_scatter.png")
-    print("wrote", OUT / "lj38_committor_chemgp.png")
+    with plt.rc_context({"text.color": INK, "axes.labelcolor": TEXT, "axes.titlecolor": INK,
+                         "xtick.color": TEXT, "ytick.color": TEXT, "pdf.fonttype": 42}):
+        fig, prediction = compare(xy, pb, field, pick)
+        stem = args.out / "lj38_committor_chemgp"
+        for extension in (".png", ".pdf"):
+            fig.savefig(stem.with_suffix(extension), dpi=210)
+        fig.savefig(stem.with_name(stem.name + "-web.png"), dpi=110)
+        plt.close(fig)
+    np.savez_compressed(stem.with_suffix(".npz"), frames=xy, measured=pb, training=pick,
+                        x=field.x, y=field.y, log_odds=field.values, prediction=prediction,
+                        relative_variance=field.relative_variance)
+    print(f"{len(pb)} frames, {len(pick)} in the fit, {prediction.size} predictions")
 
 
 if __name__ == "__main__":

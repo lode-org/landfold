@@ -26,6 +26,9 @@
 - Plot the full fit to LJ38 occupancy costs with its uncertainty contour.
   Save predictions, relative variance and all four projected structures
   alongside the [map](examples/cosmo-lj38/README.org#fit-the-occupancy-cost).
+- Compare 3,451 measured committors with an inverse multiquadric
+  Gaussian process fitted to log odds. The probability map and its
+  contours use one fit. Export the training indices and the entire grid.
 - Keep code samples and BibTeX entries intact in the plain text manual.
 
 ## [0.4.0](https://github.com/lode-org/landfold/tree/v0.4.0) - 2026-12-19

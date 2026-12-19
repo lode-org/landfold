@@ -99,6 +99,25 @@ and refinement settings as =out/ts.proj=. The four structures share a
 common viewing width. Separate xyzrender previews in =out/= use Ar as a
 drawing proxy for the Lennard-Jones sites and hide all bonds.
 
+* Compare the committors
+
+#+begin_src sh
+uv run --script ../../scripts/committor_chemgp.py --out out
+#+end_src
+
+Open =out/lj38_committor_chemgp.pdf=. The measured frames and the
+predictions use one coordinate system and colour scale. A seeded
+sample of 400 frames trains an inverse multiquadric Gaussian process.
+The script clips only the training probabilities to [0.001, 0.999]
+to keep their log odds finite. The plotted probability is the logistic
+transform of the predicted log odds. The dashed contours show relative
+variance in log odds on this grid.
+
+The =.npz= archive stores the measurements, zero-based indices of
+the fitted frames, the log odds and the predictions on the full grid.
+Use =training= to recover the inputs. Use =relative_variance= to
+reproduce the contours.
+
 * Fit the occupancy cost
 
 Which features of the map are supported by measurements? Compare
