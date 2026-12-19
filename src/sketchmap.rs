@@ -120,9 +120,7 @@ fn switch_value(r: f64, sigma: f64, a: f64, b: f64, value: bool) -> f64 {
 pub fn row_l2(a: ArrayView1<f64>, b: ArrayView1<f64>) -> f64 {
     let finite = a.len() == b.len() && a.iter().chain(b.iter()).all(|v| v.is_finite());
     if finite {
-        let left: Vec<f64> = a.iter().copied().collect();
-        let right: Vec<f64> = b.iter().copied().collect();
-        return crate::Euclid.dist_unchecked(&left, &right);
+        return crate::metric::stable_euclid(a.iter(), b.iter());
     }
     a.iter()
         .zip(b.iter())
@@ -575,6 +573,22 @@ fn classical_mds_2d(dist: ArrayView2<f64>) -> Option<Array2<f64>> {
         col_mean[i] /= n as f64;
     }
     total /= (n * n) as f64;
+    // Equal row means leave a uniform power iterate in the null space.
+    // Resolve the eigenspace directly on small landmark sets. A seeded
+    // range finder keeps the cost quadratic on larger distance matrices.
+    if total > 0.0
+        && row_mean
+            .iter()
+            .all(|x| (x - total).abs() <= f64::EPSILON * n as f64 * total)
+    {
+        return if n <= 256 {
+            crate::classical_mds(dist, 2)
+        } else {
+            crate::randomized_mds(dist, 2, 12, 42)
+        }
+        .ok()
+        .map(|(points, _)| points);
+    }
     let mut b = Array2::<f64>::zeros((n, n));
     for i in 0..n {
         for j in 0..n {
@@ -1359,6 +1373,16 @@ mod tests {
         let distances = pairwise_l2(points.view());
         let map = SketchMap2d::fit(points.view(), 200, 0.05, EXPONENTS).expect("fit");
         (map, distances)
+    }
+
+    #[test]
+    fn initial_map_preserves_the_three_switched_sides_of_an_equilateral_triangle() {
+        let d = array![[0., 1., 1.], [1., 0., 1.], [1., 1., 0.]];
+        let map = SketchMap2d::fit_from_distances(d.view(), 0, 0.05, 1., EXPONENTS).unwrap();
+        for (i, j) in [(0, 1), (0, 2), (1, 2)] {
+            let side = embedded_pair_distance(&map.embedded, i, j);
+            assert!((side - 0.5).abs() < 1e-12, "side {i} to {j} is {side}");
+        }
     }
 
     fn embedded_pair_distance(embedded: &Array2<f64>, i: usize, j: usize) -> f64 {
