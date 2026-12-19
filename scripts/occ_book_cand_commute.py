@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=1.26", "rgsafemath>=0.9", "matplotlib>=3.8"]
+# ///
 """Candidate commute-time map of the energy-weighted DECAF graph.
 
 Height-Boltzmann commute (A = exp(-(max(E)+2 L1 - Emin)/kT)) isolates
@@ -33,6 +37,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+from rgsafemath import blue_norm2
 
 SCRIPTS = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPTS))
@@ -143,8 +148,8 @@ def procrustes(a: np.ndarray, b: np.ndarray) -> float:
     u, _s, vt = np.linalg.svd(a0.T @ b0)
     r = u @ vt
     aligned = a0 @ r
-    num = float(np.linalg.norm(aligned - b0))
-    den = float(np.linalg.norm(b0))
+    num = float(blue_norm2(aligned - b0))
+    den = float(blue_norm2(b0))
     return num / max(den, 1e-12)
 
 

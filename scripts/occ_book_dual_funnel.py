@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=1.26", "rgsafemath>=0.9", "matplotlib>=3.8"]
+# ///
 """Two-funnel SHEAP of a structure plane.
 
 Points nearer GM (structure fingerprint) sit in a funnel whose origin is
@@ -16,6 +20,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+from rgsafemath import blue_norm2_rows
 from matplotlib.colors import LinearSegmentedColormap
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -75,8 +80,8 @@ def fill(xy, z, ngrid=160, k=6):
 
 
 def dual_funnel(xy, hd, z, gm, ico, sep=1.15, floor=0.10):
-    d_gm = np.linalg.norm(xy - xy[gm], axis=1)
-    d_ico = np.linalg.norm(xy - xy[ico], axis=1)
+    d_gm = blue_norm2_rows(xy - xy[gm])
+    d_ico = blue_norm2_rows(xy - xy[ico])
     nearer_gm = d_gm <= d_ico
     zmax = float(np.percentile(z, 95))
     scale = floor + (1.0 - floor) * np.clip(z / max(zmax, 1e-9), 0.0, 1.6)

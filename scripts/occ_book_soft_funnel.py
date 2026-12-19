@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=1.26", "rgsafemath>=0.9", "matplotlib>=3.8"]
+# ///
 """Soft-committor dual funnel of the structure-geodesic plane.
 
 Hard assignment (nearer-GM vs nearer-ico) splits the map into two
@@ -25,6 +29,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+from rgsafemath import blue_norm2, blue_norm2_rows
 from matplotlib.colors import LinearSegmentedColormap
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -99,7 +104,7 @@ def rotate_gm_ico(xy, gm, ico):
     """Translate GM to the origin and rotate the GM-ico chord onto +x."""
     out = xy - xy[gm]
     vec = out[ico]
-    nrm = float(np.linalg.norm(vec))
+    nrm = float(blue_norm2(vec))
     if nrm < 1e-15:
         return out
     ang = np.arctan2(vec[1], vec[0])
@@ -109,8 +114,8 @@ def rotate_gm_ico(xy, gm, ico):
 
 
 def soft_funnel(xy0, z, gm, ico, alpha, delta=DELTA):
-    d_gm = np.linalg.norm(xy0 - xy0[gm], axis=1)
-    d_ico = np.linalg.norm(xy0 - xy0[ico], axis=1)
+    d_gm = blue_norm2_rows(xy0 - xy0[gm])
+    d_ico = blue_norm2_rows(xy0 - xy0[ico])
     q = d_gm / np.clip(d_gm + d_ico, 1e-15, None)
     rotated = rotate_gm_ico(xy0, gm, ico)
     residual = rotated[:, 1]
@@ -192,7 +197,7 @@ def score_layout(xy, z, gm, ico, gx, gy, field):
         "mid_z": mid_z,
         "n_mid_finite": n_mid_finite,
         "score": score,
-        "sep": float(np.linalg.norm(xy[gm] - xy[ico])),
+        "sep": float(blue_norm2(xy[gm] - xy[ico])),
     }
 
 

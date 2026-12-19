@@ -29,6 +29,9 @@
 - Compare 3,451 measured committors with an inverse multiquadric
   Gaussian process fitted to log odds. The probability map and its
   contours use one fit. Export the training indices and the entire grid.
+- Compute lengths in the research scripts with the same scaled reduction
+  as the examples. The scripts declare their Python dependencies for
+  `uv run --script`, including rgsafemath for vectors and rows.
 - Keep code samples and BibTeX entries intact in the plain text manual.
 
 ## [0.4.0](https://github.com/lode-org/landfold/tree/v0.4.0) - 2026-12-19

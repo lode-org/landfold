@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=1.26", "rgsafemath>=0.9", "matplotlib>=3.8", "scipy>=1.11"]
+# ///
 """Energy IDW of the landmark MDS of Hungarian RMSD.
 
 The labelled (d_GM, d_ico) plane is elja_occ_lj38_hungarian.png: GM is
@@ -27,6 +31,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+from rgsafemath import blue_norm2, blue_norm2_rows
 
 SCRIPTS = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPTS))
@@ -89,14 +94,14 @@ def farthest_indices(xy: np.ndarray, k: int, must) -> np.ndarray:
     chosen = [int(i) for i in must]
     dmin = np.full(n, np.inf)
     for i in chosen:
-        dmin = np.minimum(dmin, np.linalg.norm(xy - xy[i], axis=1))
+        dmin = np.minimum(dmin, blue_norm2_rows(xy - xy[i]))
     while len(chosen) < min(k, n):
         j = int(np.argmax(dmin))
         if j in chosen:
             dmin[j] = -1.0
             continue
         chosen.append(j)
-        dmin = np.minimum(dmin, np.linalg.norm(xy - xy[j], axis=1))
+        dmin = np.minimum(dmin, blue_norm2_rows(xy - xy[j]))
     return np.unique(np.asarray(chosen, dtype=int))
 
 
@@ -107,7 +112,7 @@ def basin_indices(pts: np.ndarray, val: np.ndarray, n_keep: int = 4, min_sep: fl
     for i in order:
         if float(val[i]) > emax and kept:
             break
-        if all(np.linalg.norm(pts[i] - pts[j]) > min_sep for j in kept):
+        if all(blue_norm2(pts[i] - pts[j]) > min_sep for j in kept):
             kept.append(int(i))
         if len(kept) >= n_keep:
             break
@@ -116,8 +121,8 @@ def basin_indices(pts: np.ndarray, val: np.ndarray, n_keep: int = 4, min_sep: fl
 
 def inducing(xy: np.ndarray, z: np.ndarray, n_ind: int = 90, n_low: int = 4, min_sep: float = 0.06):
     pts, val = unique_lowest(xy, z)
-    loc_gm = int(np.argmin(np.linalg.norm(pts - xy[GM], axis=1)))
-    loc_ico = int(np.argmin(np.linalg.norm(pts - xy[ICO], axis=1)))
+    loc_gm = int(np.argmin(blue_norm2_rows(pts - xy[GM])))
+    loc_ico = int(np.argmin(blue_norm2_rows(pts - xy[ICO])))
     low = basin_indices(pts, val, n_keep=n_low, min_sep=min_sep)
     # farthest cover of the high-E cloud only, so cover sites cannot mint wells
     high = np.flatnonzero(val >= 1.6)
@@ -285,8 +290,8 @@ def mask_components(mask: np.ndarray) -> int:
 
 def score_fill(name, xy, energy, gx, gy, field):
     gm, ico = xy[GM], xy[ICO]
-    sep = float(np.linalg.norm(gm - ico))
-    diam = float(np.linalg.norm(xy.max(0) - xy.min(0)))
+    sep = float(blue_norm2(gm - ico))
+    diam = float(blue_norm2(xy.max(0) - xy.min(0)))
     sep_norm = sep / max(diam, 1e-12)
     e_gm = field_at(gx, gy, field, gm)
     e_ico = field_at(gx, gy, field, ico)
@@ -558,7 +563,7 @@ def main() -> None:
         "span",
         span,
         "sep",
-        float(np.linalg.norm(xy[gm_idx] - xy[ico_idx])),
+        float(blue_norm2(xy[gm_idx] - xy[ico_idx])),
         "E_ico",
         float(z[ico_idx]),
         "n_land",

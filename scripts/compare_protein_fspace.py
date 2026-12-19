@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=1.26", "rgsafemath>=0.9", "matplotlib>=3.8", "chemparseplot>=1.18.2,<2"]
+# ///
 """Hairpin P(F(D), f(d)): the transfer-function result.
 
 Ceriotti's saturating F is 1 on the far tail (Lean sat_far_cannot_tell).
@@ -18,6 +22,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+from rgsafemath import blue_norm2_rows
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "docs" / "ceriotti-figs"
@@ -50,7 +55,7 @@ def pair_euclid(x):
     d = np.empty(n * (n - 1) // 2)
     k = 0
     for i in range(n):
-        dh = np.linalg.norm(x[i + 1 :] - x[i], axis=1)
+        dh = blue_norm2_rows(x[i + 1 :] - x[i])
         d[k : k + len(dh)] = dh
         k += len(dh)
     return d

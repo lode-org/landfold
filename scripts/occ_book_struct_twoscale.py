@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=1.26", "rgsafemath>=0.9", "matplotlib>=3.8", "scikit-learn"]
+# ///
 """Permutation-invariant structure map of the Elja LJ38 min dump.
 
 sklearn / pacmap are not required. The plane is two-scale MDS of a
@@ -19,6 +23,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+from rgsafemath import blue_norm2, blue_norm2_rows
 from matplotlib.colors import LinearSegmentedColormap
 
 SCRIPTS = Path(__file__).resolve().parent
@@ -72,7 +77,7 @@ def load_min(path: Path, n_atoms: int) -> tuple[np.ndarray, np.ndarray]:
 def coulomb_eigs(pos: np.ndarray, z: float = 1.0) -> np.ndarray:
     """Sorted Coulomb-matrix eigenvalues (Rupp et al., PRL 108, 058301)."""
     n = pos.shape[0]
-    d = np.linalg.norm(pos[:, None, :] - pos[None, :, :], axis=2)
+    d = blue_norm2_rows(pos[:, None, :] - pos[None, :, :])
     c = np.where(np.eye(n, dtype=bool), 0.5 * (z**2.4), (z * z) / np.clip(d, 1e-12, None))
     w = np.linalg.eigvalsh(c)
     return np.sort(w)[::-1]
@@ -80,7 +85,7 @@ def coulomb_eigs(pos: np.ndarray, z: float = 1.0) -> np.ndarray:
 
 def sorted_pairs(pos: np.ndarray) -> np.ndarray:
     n = pos.shape[0]
-    d = np.linalg.norm(pos[:, None, :] - pos[None, :, :], axis=2)
+    d = blue_norm2_rows(pos[:, None, :] - pos[None, :, :])
     return np.sort(d[np.triu_indices(n, 1)])
 
 
@@ -111,7 +116,7 @@ def _p6m(m: int, x: np.ndarray) -> np.ndarray:
 def cluster_q6(pos: np.ndarray, rcut: float = Q6_CUT) -> float:
     """Global Steinhardt Q6 over neighbour bonds (rcut = LJ g(r) first min)."""
     d = pos[:, None, :] - pos[None, :, :]
-    r = np.linalg.norm(d, axis=2)
+    r = blue_norm2_rows(d)
     mask = (r > 1e-12) & (r <= rcut)
     if not np.any(mask):
         return 0.0
@@ -311,8 +316,8 @@ def embed_twoscale(fp: np.ndarray) -> tuple[np.ndarray, dict]:
 
 
 def sep_of(xy: np.ndarray, ia: int, ib: int) -> tuple[float, float, float]:
-    sep = float(np.linalg.norm(xy[ia] - xy[ib]))
-    diam = float(np.linalg.norm(xy.max(0) - xy.min(0)))
+    sep = float(blue_norm2(xy[ia] - xy[ib]))
+    diam = float(blue_norm2(xy.max(0) - xy.min(0)))
     return sep, diam, sep / max(diam, 1e-12)
 
 
@@ -493,9 +498,9 @@ def main() -> None:
     eigs, pairs, q6 = fingerprints(frames, OUT)
     print(
         "fp coulomb L2(GM,ico)",
-        float(np.linalg.norm(eigs[gm] - eigs[ico])),
+        float(blue_norm2(eigs[gm] - eigs[ico])),
         "pairs L2",
-        float(np.linalg.norm(pairs[gm] - pairs[ico])),
+        float(blue_norm2(pairs[gm] - pairs[ico])),
         "Q6 GM/ico",
         float(q6[gm]),
         float(q6[ico]),

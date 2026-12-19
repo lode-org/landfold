@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=1.26", "rgsafemath>=0.9", "matplotlib>=3.8"]
+# ///
 """Structure-committor plane: distance-to-GM vs distance-to-ico.
 
 HD is the 703-vector sorted internuclear list (permutation invariant).
@@ -14,6 +18,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+from rgsafemath import blue_norm2_rows
 from matplotlib.colors import LinearSegmentedColormap
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -77,8 +82,8 @@ def main() -> None:
     gm = int(np.argmin(energy))
     ico = int(np.argmin(np.abs(energy - ICO_E)))
     z = energy - float(energy[gm])
-    d_gm = np.linalg.norm(hd - hd[gm], axis=1)
-    d_ico = np.linalg.norm(hd - hd[ico], axis=1)
+    d_gm = blue_norm2_rows(hd - hd[gm])
+    d_ico = blue_norm2_rows(hd - hd[ico])
     xy = np.column_stack([d_gm, d_ico])
     print(f"n={len(energy)} GM {gm} E={energy[gm]:.6f} ico {ico} E={energy[ico]:.6f}")
     print(f"d(GM,ico)={d_gm[ico]:.4f}  d_gm median={np.median(d_gm):.4f} d_ico median={np.median(d_ico):.4f}")

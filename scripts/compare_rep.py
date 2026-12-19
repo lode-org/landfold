@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=1.26", "rgsafemath>=0.9"]
+# ///
 """Score two-well separation of a 2-D embedding against Ceriotti HD.
 
 Reads landmark HD (+weight), two reference CV rows (fcc, ico), and one
@@ -11,6 +15,7 @@ import argparse
 from pathlib import Path
 
 import numpy as np
+from rgsafemath import blue_norm2, blue_norm2_rows
 
 
 def load_table(path: Path, dim: int, weighted: bool) -> tuple[np.ndarray, np.ndarray | None]:
@@ -31,8 +36,8 @@ def nn10_overlap(hd: np.ndarray, ld: np.ndarray) -> float:
         return 0.0
     acc = 0.0
     for i in range(n):
-        d_h = np.linalg.norm(hd - hd[i], axis=1)
-        d_l = np.linalg.norm(ld - ld[i], axis=1)
+        d_h = blue_norm2_rows(hd - hd[i])
+        d_l = blue_norm2_rows(ld - ld[i])
         d_h[i] = np.inf
         d_l[i] = np.inf
         hset = set(np.argpartition(d_h, k)[:k].tolist())
@@ -42,8 +47,8 @@ def nn10_overlap(hd: np.ndarray, ld: np.ndarray) -> float:
 
 
 def score(hd: np.ndarray, ld: np.ndarray, ref_a: np.ndarray, ref_b: np.ndarray) -> dict:
-    da = np.linalg.norm(hd - ref_a, axis=1)
-    db = np.linalg.norm(hd - ref_b, axis=1)
+    da = blue_norm2_rows(hd - ref_a)
+    db = blue_norm2_rows(hd - ref_b)
     lab = da <= db
     a = ld[lab]
     b = ld[~lab]
@@ -59,17 +64,17 @@ def score(hd: np.ndarray, ld: np.ndarray, ref_a: np.ndarray, ref_b: np.ndarray) 
         return out
     ca = a.mean(axis=0)
     cb = b.mean(axis=0)
-    gap = float(np.linalg.norm(ca - cb))
+    gap = float(blue_norm2(ca - cb))
     intra = 0.5 * (
-        float(np.mean(np.linalg.norm(a - ca, axis=1)))
-        + float(np.mean(np.linalg.norm(b - cb, axis=1)))
+        float(np.mean(blue_norm2_rows(a - ca)))
+        + float(np.mean(blue_norm2_rows(b - cb)))
     )
     out["gap"] = gap
     out["intra"] = intra
     out["ratio"] = gap / intra if intra > 1e-12 else 0.0
     ia = int(np.argmin(da))
     ib = int(np.argmin(db))
-    out["ref_dist"] = float(np.linalg.norm(ld[ia] - ld[ib]))
+    out["ref_dist"] = float(blue_norm2(ld[ia] - ld[ib]))
     return out
 
 

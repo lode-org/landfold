@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=1.26", "rgsafemath>=0.9", "matplotlib>=3.8"]
+# ///
 """Compact-support kNN IDW of E-E_GM on the SHEAP dual-funnel plane.
 
 Re-paints the IMQ SHEAP map with the same IDW kernel as
@@ -19,6 +23,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+from rgsafemath import blue_norm2
 from matplotlib.colors import LinearSegmentedColormap
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -205,7 +210,7 @@ def main() -> None:
         gx, gy, field = fill(xy, z, k=k)
         fgm = sample(gx, gy, field, xy[gm])
         fico = sample(gx, gy, field, xy[ico])
-        diam = float(np.linalg.norm(xy.max(0) - xy.min(0)))
+        diam = float(blue_norm2(xy.max(0) - xy.min(0)))
         bar_gm = ring_barrier(xy, gx, gy, field, gm, 0.06 * diam, 0.16 * diam)
         bar_ico = ring_barrier(xy, gx, gy, field, ico, 0.06 * diam, 0.16 * diam)
         gm_ok = bool(np.isfinite(fgm) and fgm <= GM_WELL)

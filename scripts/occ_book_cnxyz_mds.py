@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=1.26", "rgsafemath>=0.9", "matplotlib>=3.8"]
+# ///
 """Energy-filled MDS of n4..n13 histograms computed from 4042 xyz."""
 
 from __future__ import annotations
@@ -10,6 +14,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+from rgsafemath import blue_norm2, blue_norm2_rows
 from matplotlib.colors import LinearSegmentedColormap
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -109,7 +114,7 @@ def draw(name: str, xy: np.ndarray, z: np.ndarray, gm: int, ico: int) -> None:
     plt.close(fig)
     fgm = field[int(np.clip(np.searchsorted(gy, xy[gm, 1]) - 1, 0, field.shape[0] - 1)), int(np.clip(np.searchsorted(gx, xy[gm, 0]) - 1, 0, field.shape[1] - 1))]
     fico = field[int(np.clip(np.searchsorted(gy, xy[ico, 1]) - 1, 0, field.shape[0] - 1)), int(np.clip(np.searchsorted(gx, xy[ico, 0]) - 1, 0, field.shape[1] - 1))]
-    sep = float(np.linalg.norm(xy[gm] - xy[ico]) / max(np.linalg.norm(xy.max(0) - xy.min(0)), 1e-9))
+    sep = float(blue_norm2(xy[gm] - xy[ico]) / max(blue_norm2(xy.max(0) - xy.min(0)), 1e-9))
     print(f"{name} F(GM)={fgm:.4f} F(ico)={fico:.4f} sep_norm={sep:.4f}")
 
 
@@ -128,8 +133,8 @@ def main() -> None:
     draw("cnxyz", xy, z, gm, ico)
     draw("cnxyz_asinh", xy_a, z, gm, ico)
     # structure-committor analogue: L2 to GM vs L2 to ico in hist space
-    d_gm = np.linalg.norm(hist - hist[gm], axis=1)
-    d_ico = np.linalg.norm(hist - hist[ico], axis=1)
+    d_gm = blue_norm2_rows(hist - hist[gm])
+    d_ico = blue_norm2_rows(hist - hist[ico])
     xy_c = np.column_stack([d_gm, d_ico])
     draw("cnxyz_committor", xy_c, z, gm, ico)
 

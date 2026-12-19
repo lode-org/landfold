@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=1.26", "rgsafemath>=0.9", "matplotlib>=3.8"]
+# ///
 """SHEAP-style radial energy layout of an existing structure plane.
 
 Translate so GM is at the origin. Scale each radius by a monotone
@@ -15,6 +19,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+from rgsafemath import blue_norm2
 from matplotlib.colors import LinearSegmentedColormap
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -105,7 +110,7 @@ def draw(xy, z, gm, ico, path: Path, title: str) -> None:
     iy = int(np.clip(np.searchsorted(gy, xy[gm, 1]) - 1, 0, field.shape[0] - 1))
     jx = int(np.clip(np.searchsorted(gx, xy[ico, 0]) - 1, 0, field.shape[1] - 1))
     jy = int(np.clip(np.searchsorted(gy, xy[ico, 1]) - 1, 0, field.shape[0] - 1))
-    print(f"{path.name} F(GM)={field[iy, ix]:.4f} F(ico)={field[jy, jx]:.4f} r_ico={np.linalg.norm(xy[ico]):.4f}")
+    print(f"{path.name} F(GM)={field[iy, ix]:.4f} F(ico)={field[jy, jx]:.4f} r_ico={blue_norm2(xy[ico]):.4f}")
 
 
 def main() -> None:

@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=1.26", "rgsafemath>=0.9", "matplotlib>=3.8"]
+# ///
 """MethodsX energy GP of quenched E on the 4042 asinh / twoscale chi.
 
 The field is z = E - E_GM of the inherent structures, not leftover
@@ -21,6 +25,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+from rgsafemath import blue_norm2_rows
 from matplotlib.colors import LinearSegmentedColormap
 from numpy.linalg import cholesky, solve
 
@@ -191,7 +196,7 @@ def on_hull(xy: np.ndarray, idx: int = 0, tol: float = 0.04):
     span = np.clip(hi - lo, 1e-12, None)
     t = float(np.min(np.minimum(p - lo, hi - p) / span))
     c = xy.mean(0)
-    r = np.linalg.norm(xy - c, axis=1)
+    r = blue_norm2_rows(xy - c)
     rfrac = float(r[idx] / max(float(r.max()), 1e-12))
     return bool(t < tol or rfrac > 0.92), t, rfrac
 
@@ -411,8 +416,8 @@ def structure_committor():
         e = mins[:, 0]
         xyz = mins[:, 1:].reshape(-1, 38, 3)
         sigs = dist_eigs(xyz)
-    d_gm = np.linalg.norm(sigs - sigs[GM_IDX], axis=1)
-    d_ico = np.linalg.norm(sigs - sigs[ICO_IDX], axis=1)
+    d_gm = blue_norm2_rows(sigs - sigs[GM_IDX])
+    d_ico = blue_norm2_rows(sigs - sigs[ICO_IDX])
     q = d_gm / np.clip(d_gm + d_ico, 1e-15, None)
     r = d_gm + d_ico
     xy = np.column_stack([q, r])

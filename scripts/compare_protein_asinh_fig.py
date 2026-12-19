@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=1.26", "rgsafemath>=0.9", "matplotlib>=3.8"]
+# ///
 """Published Ceriotti protein map vs asinh on the same 1000 landmarks.
 
 Ardevol et al. JCTC 2015 hairpin, 30-D periodic CVs, fun 6,8,8 / 6,2,8.
@@ -15,6 +19,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+from rgsafemath import blue_norm2_rows
 from matplotlib.colors import LinearSegmentedColormap
 
 SKMAP = Path.home() / "Git/Github/HaoZeke/sketchmap/examples/protein"
@@ -51,7 +56,7 @@ def pair_euclid(x):
     d = np.empty(n * (n - 1) // 2)
     k = 0
     for i in range(n):
-        dh = np.linalg.norm(x[i + 1 :] - x[i], axis=1)
+        dh = blue_norm2_rows(x[i + 1 :] - x[i])
         d[k : k + len(dh)] = dh
         k += len(dh)
     return d

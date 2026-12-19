@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=1.26", "rgsafemath>=0.9", "matplotlib>=3.8"]
+# ///
 """IDW energy fill of structure planes. NN/IDW, not leftover occupancy, not IMQ."""
 
 from __future__ import annotations
@@ -10,6 +14,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+from rgsafemath import blue_norm2
 from matplotlib.colors import LinearSegmentedColormap
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -113,7 +118,7 @@ def draw(xy, z, gm, ico, path: Path, title: str) -> None:
     plt.close(fig)
     fgm = sample(gx, gy, field, xy[gm])
     fico = sample(gx, gy, field, xy[ico])
-    sep = float(np.linalg.norm(xy[gm] - xy[ico]) / max(np.linalg.norm(xy.max(0) - xy.min(0)), 1e-9))
+    sep = float(blue_norm2(xy[gm] - xy[ico]) / max(blue_norm2(xy.max(0) - xy.min(0)), 1e-9))
     print(f"{path.name} F(GM)={fgm:.4f} F(ico)={fico:.4f} sep_norm={sep:.4f} nfin={finite.size}")
 
 

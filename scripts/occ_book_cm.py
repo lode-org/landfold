@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=1.26", "rgsafemath>=0.9", "matplotlib>=3.8", "scikit-learn"]
+# ///
 """Coulomb-matrix eigenvalue map of the 4042 Elja LJ38 minima.
 
 Permutation-invariant HD: sorted eigenvalues of the Coulomb matrix
@@ -22,6 +26,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+from rgsafemath import blue_norm2, blue_norm2_rows
 from matplotlib.colors import LinearSegmentedColormap
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -64,7 +69,7 @@ def load_min(path: Path, n_atoms: int = NATOM):
 
 
 def cm_eigs(xyz: np.ndarray, diag: float = 0.0) -> np.ndarray:
-    d = np.linalg.norm(xyz[:, None, :] - xyz[None, :, :], axis=2)
+    d = blue_norm2_rows(xyz[:, None, :] - xyz[None, :, :])
     np.fill_diagonal(d, np.inf)
     m = 1.0 / d
     np.fill_diagonal(m, diag)
@@ -427,8 +432,8 @@ def well_of(iy, ix, mins):
 
 
 def sep_of(xy: np.ndarray, igm: int, iico: int):
-    sep = float(np.linalg.norm(xy[igm] - xy[iico]))
-    diam = float(np.linalg.norm(xy.max(0) - xy.min(0)))
+    sep = float(blue_norm2(xy[igm] - xy[iico]))
+    diam = float(blue_norm2(xy.max(0) - xy.min(0)))
     return sep, diam, sep / max(diam, 1e-12)
 
 
@@ -465,9 +470,9 @@ def score_map(name, xy, energy, igm, iico, family, fill="imq", idx=None):
         a = u[family == family[igm]]
         b = u[family == family[iico]]
         if len(a) > 1 and len(b) > 1:
-            da = float(np.linalg.norm(a - a.mean(0), axis=1).mean())
-            db = float(np.linalg.norm(b - b.mean(0), axis=1).mean())
-            between = float(np.linalg.norm(a.mean(0) - b.mean(0)))
+            da = float(blue_norm2_rows(a - a.mean(0)).mean())
+            db = float(blue_norm2_rows(b - b.mean(0)).mean())
+            between = float(blue_norm2(a.mean(0) - b.mean(0)))
             sil = between / max(da + db, 1e-12)
     two = sn >= SEP_BAR and (
         (w_gm is not None and w_ico is not None and w_gm != w_ico)
@@ -553,8 +558,8 @@ def write_xy(path: Path, xy: np.ndarray) -> None:
 
 
 def family_labels(eigs: np.ndarray, igm: int, iico: int) -> np.ndarray:
-    d_gm = np.linalg.norm(eigs - eigs[igm], axis=1)
-    d_ico = np.linalg.norm(eigs - eigs[iico], axis=1)
+    d_gm = blue_norm2_rows(eigs - eigs[igm])
+    d_ico = blue_norm2_rows(eigs - eigs[iico])
     return np.where(d_gm <= d_ico, 0, 1)
 
 
@@ -658,7 +663,7 @@ def main() -> None:
     fam = family_labels(eigs, igm, iico)
     print(
         "HD ||GM-ico||",
-        float(np.linalg.norm(eigs[igm] - eigs[iico])),
+        float(blue_norm2(eigs[igm] - eigs[iico])),
         "n_fam_gm",
         int((fam == 0).sum()),
         "n_fam_ico",
@@ -671,7 +676,7 @@ def main() -> None:
     if have_xy:
         d_full = None
         rec_hd = {
-            "d_gm_ico": float(np.linalg.norm(eigs[igm] - eigs[iico])),
+            "d_gm_ico": float(blue_norm2(eigs[igm] - eigs[iico])),
             "d_med": None,
             "d_max": None,
             "d_gm_ico_over_med": None,

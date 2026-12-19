@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=1.26", "rgsafemath>=0.9", "matplotlib>=3.8"]
+# ///
 """SHEAP analogue for the Elja LJ98 inherent structures.
 
 Same layout as occ_book_sheap.py: graph support is kNN=12 in
@@ -16,6 +20,7 @@ import time
 from pathlib import Path
 
 import numpy as np
+from rgsafemath import blue_norm2_rows
 
 import occ_book_sheap as sh
 
@@ -40,7 +45,7 @@ def spd_matrix(frames) -> np.ndarray:
 
 def find_second_motif(energy: np.ndarray, hd: np.ndarray):
     gm = int(np.argmin(energy))
-    d_gm = np.linalg.norm(hd - hd[gm], axis=1)
+    d_gm = blue_norm2_rows(hd - hd[gm])
     copies = d_gm < COPY_EPS
     rest = np.where(~copies)[0]
     if rest.size == 0:

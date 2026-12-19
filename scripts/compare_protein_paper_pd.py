@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=1.26", "rgsafemath>=0.9", "matplotlib>=3.8", "chemparseplot>=1.18.2,<2"]
+# ///
 """Paper figure: hairpin P(D,d) and native-D maps, Ceriotti vs asinh.
 
 Same 1000 landmarks. Row 1 reuses compare_asinh_fig.pd_hist on one
@@ -17,6 +21,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+from rgsafemath import blue_norm2_rows
 from matplotlib.gridspec import GridSpec
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -49,7 +54,7 @@ def pair_euclid(x):
     d = np.empty(n * (n - 1) // 2)
     k = 0
     for i in range(n):
-        dh = np.linalg.norm(x[i + 1 :] - x[i], axis=1)
+        dh = blue_norm2_rows(x[i + 1 :] - x[i])
         d[k : k + len(dh)] = dh
         k += len(dh)
     return d
@@ -99,7 +104,7 @@ def main() -> None:
     # HD D ~ 70 and asinh LD d ~ 12.
     FD0, fd0 = xsig(D, 6.0, 8.0, 8.0), xsig(d0, 6.0, 2.0, 8.0)
     FD1, fd1 = asinh_f(D), asinh_f(d1)
-    native = hd[np.argmin(np.linalg.norm(pub, axis=1))]
+    native = hd[np.argmin(blue_norm2_rows(pub))]
     color = period_l2(hd, native)
     vlo, vhi = np.quantile(color, [0.02, 0.98])
     print("native color range", float(color.min()), float(color.max()), float(vlo), float(vhi))

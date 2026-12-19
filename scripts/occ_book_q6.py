@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=1.26", "rgsafemath>=0.9", "matplotlib>=3.8"]
+# ///
 """Steinhardt Q4/Q6 of the Elja LJ38 book (4042 inherent structures).
 
 The published Wales/Doye basin plane is the *global* bond-order pair
@@ -26,6 +30,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+from rgsafemath import blue_norm2_rows
 from matplotlib.ticker import AutoMinorLocator
 
 MINFILE = Path("/tmp/occ-book/lj38_0013.min")
@@ -84,7 +89,7 @@ def steinhardt(pos: np.ndarray, r_cut: float) -> dict[str, float]:
     """Per-atom q_l and global Q_l for l = 4, 6. Vectorised over atoms."""
     n = pos.shape[0]
     dvec = pos[:, None, :] - pos[None, :, :]
-    dist = np.linalg.norm(dvec, axis=2)
+    dist = blue_norm2_rows(dvec)
     np.fill_diagonal(dist, np.inf)
     neigh = dist < r_cut
     nbs = neigh.sum(axis=1)

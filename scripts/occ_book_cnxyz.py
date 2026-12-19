@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=1.26", "rgsafemath>=0.9", "matplotlib>=3.8"]
+# ///
 """Hard n4..n13 and Steinhardt (Q6, Q4) of the 4042 LJ38 minima.
 
 Recompute coordination histograms from the energy-leading .min dump.
@@ -16,6 +20,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+from rgsafemath import blue_norm2, blue_norm2_rows
 from matplotlib.colors import LinearSegmentedColormap
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -119,7 +124,7 @@ def _ylm6(theta: np.ndarray, phi: np.ndarray) -> np.ndarray:
 
 
 def _angles(vec: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    nrm = np.linalg.norm(vec, axis=1)
+    nrm = blue_norm2_rows(vec)
     ok = nrm > 1e-15
     u = np.zeros_like(vec)
     u[ok] = vec[ok] / nrm[ok, None]
@@ -154,7 +159,7 @@ def _ql_local_mean(pos: np.ndarray, dmat: np.ndarray, rcut: float, yfn) -> float
 
 
 def descriptors(pos: np.ndarray, rcut: float) -> dict[str, np.ndarray | float]:
-    dmat = np.linalg.norm(pos[:, None, :] - pos[None, :, :], axis=2)
+    dmat = blue_norm2_rows(pos[:, None, :] - pos[None, :, :])
     np.fill_diagonal(dmat, 0.0)
     neigh = (dmat > 0.0) & (dmat < rcut)
     cn = neigh.sum(axis=1).astype(np.int32)
@@ -224,9 +229,9 @@ def asinh_d(d: np.ndarray) -> np.ndarray:
 def orient(xy: np.ndarray, gm: int, ico: int) -> np.ndarray:
     out = xy - xy[gm]
     vec = out[ico]
-    if np.linalg.norm(vec) < 1e-15:
+    if blue_norm2(vec) < 1e-15:
         return out
-    axis = vec / np.linalg.norm(vec)
+    axis = vec / blue_norm2(vec)
     rot = np.array([[axis[0], axis[1]], [-axis[1], axis[0]]])
     return out @ rot.T
 
@@ -333,16 +338,16 @@ def knn_saddle(xy: np.ndarray, rel: np.ndarray, gm: int, ico: int, knn: int = 12
     """Lowest max-energy join of GM and ico on unique-site kNN in the plane."""
     uxy, uel = unique_sites(xy, rel)
     # map GM / ico onto unique sites
-    gm_u = int(np.argmin(np.linalg.norm(uxy - xy[gm], axis=1)))
-    ico_u = int(np.argmin(np.linalg.norm(uxy - xy[ico], axis=1)))
+    gm_u = int(np.argmin(blue_norm2_rows(uxy - xy[gm])))
+    ico_u = int(np.argmin(blue_norm2_rows(uxy - xy[ico])))
     n = len(uel)
     if n < 2:
         return float("nan"), float("nan"), float("nan")
     knn = min(max(knn, 8), n - 1)
-    dmat = np.linalg.norm(uxy[:, None, :] - uxy[None, :, :], axis=2)
+    dmat = blue_norm2_rows(uxy[:, None, :] - uxy[None, :, :])
     np.fill_diagonal(dmat, np.inf)
     nn = dmat.min(axis=1)
-    span = float(np.linalg.norm(uxy.max(0) - uxy.min(0)))
+    span = float(blue_norm2(uxy.max(0) - uxy.min(0)))
     med = float(np.median(nn[np.isfinite(nn)])) if np.isfinite(nn).any() else 0.0
     rad = max(8.0 * med, 0.10 * span)
     edges = []
@@ -539,8 +544,8 @@ def score_plane(name, xy, rel, gm, ico) -> dict:
     flood = disconnect_saddle(gx, gy, field, xy[gm], xy[ico])
     well_gm, well_ico, join = knn_saddle(xy, rel, gm, ico)
     mins = local_minima(field)
-    sep = float(np.linalg.norm(xy[gm] - xy[ico]))
-    span = float(np.linalg.norm(xy.max(0) - xy.min(0)))
+    sep = float(blue_norm2(xy[gm] - xy[ico]))
+    span = float(blue_norm2(xy.max(0) - xy.min(0)))
     sep_norm = sep / max(span, 1e-12)
     two_wells = bool(np.isfinite(join) and join > rel[ico] + 0.05 and sep_norm > 0.05)
     gm_deeper = bool(np.isfinite(e_gm) and np.isfinite(e_ico) and e_gm < e_ico - 1e-6)

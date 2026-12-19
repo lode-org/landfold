@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=1.26", "rgsafemath>=0.9", "matplotlib>=3.8", "chemparseplot>=1.18.2,<2"]
+# ///
 """Hairpin F-space P(D,d) plus LJ38 SOAP / geodesic energy basins.
 
 Row 1 is the measured hairpin transfer-function result (Ceriotti / asinh /
@@ -19,6 +23,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+from rgsafemath import blue_norm2
 from matplotlib.gridspec import GridSpec
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -97,7 +102,7 @@ def soap_energy(xy: np.ndarray, rel: np.ndarray):
     idx = soap.inducing(xy, rel)
     pts = xy[idx]
     val = rel[idx]
-    diam = float(np.linalg.norm(xy.max(0) - xy.min(0)))
+    diam = float(blue_norm2(xy.max(0) - xy.min(0)))
     ell = 0.045 * max(diam, 1e-9)
     gx, gy, field = soap.nw_field(xy, rel, pts, val, "rbf", ell * 0.80)
     return gx, gy, field, ell, len(idx)

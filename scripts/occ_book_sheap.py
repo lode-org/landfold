@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=1.26", "rgsafemath>=0.9", "matplotlib>=3.8"]
+# ///
 """SHEAP analogue for the 4042 Elja LJ38 inherent structures.
 
 Shires & Pickard, Phys. Rev. X 11, 041026 (2021): spring / manifold
@@ -27,6 +31,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+from rgsafemath import blue_norm2, blue_norm2_rows
 from matplotlib.colors import LinearSegmentedColormap
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -297,7 +302,7 @@ def laplacian_xy(n: int, adj) -> np.ndarray:
 def place_gm_ico(xy: np.ndarray, gm: int, ico: int) -> np.ndarray:
     out = xy - xy[gm]
     vec = out[ico]
-    nrm = float(np.linalg.norm(vec))
+    nrm = float(blue_norm2(vec))
     if nrm < 1e-15:
         return out
     ang = np.arctan2(vec[1], vec[0])
@@ -587,8 +592,8 @@ def structure_labels(dist: np.ndarray, gm: int, ico: int) -> np.ndarray:
 
 def score_layout(name, xy, energy, gm, ico, labels, attract):
     r = np.sqrt((xy ** 2).sum(1))
-    diam = float(np.linalg.norm(xy.max(0) - xy.min(0)))
-    sep = float(np.linalg.norm(xy[gm] - xy[ico]))
+    diam = float(blue_norm2(xy.max(0) - xy.min(0)))
+    sep = float(blue_norm2(xy[gm] - xy[ico]))
     sep_n = sep / max(diam, 1e-12)
     r_gm = float(r[gm])
     r_ico = float(r[ico])
@@ -611,9 +616,9 @@ def score_layout(name, xy, energy, gm, ico, labels, attract):
     if (labels == 0).sum() > 1 and (labels == 1).sum() > 1:
         m0 = xy[labels == 0].mean(0)
         m1 = xy[labels == 1].mean(0)
-        da = np.linalg.norm(xy[labels == 0] - m0, axis=1).mean()
-        db = np.linalg.norm(xy[labels == 1] - m1, axis=1).mean()
-        sil = float(np.linalg.norm(m0 - m1) / max(da + db, 1e-12))
+        da = blue_norm2_rows(xy[labels == 0] - m0).mean()
+        db = blue_norm2_rows(xy[labels == 1] - m1).mean()
+        sil = float(blue_norm2(m0 - m1) / max(da + db, 1e-12))
     n_attr = int(len(np.unique(attract)))
     n_gm = int((attract == attract[gm]).sum())
     n_ico = int((attract == attract[ico]).sum())

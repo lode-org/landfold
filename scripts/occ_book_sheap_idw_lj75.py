@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=1.26", "rgsafemath>=0.9", "matplotlib>=3.8"]
+# ///
 """Compact-support kNN IDW of E-E_GM on the LJ75 SHEAP dual-funnel plane.
 
 Same kernel as occ_book_sheap_idw.py. Occupancy leftover-well invert
@@ -16,6 +20,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+from rgsafemath import blue_norm2
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -142,7 +147,7 @@ def main() -> None:
         gx, gy, field = sheap_idw.fill(xy, z, k=k)
         fgm = sheap_idw.sample(gx, gy, field, xy[gm])
         f2 = sheap_idw.sample(gx, gy, field, xy[motif])
-        diam = float(np.linalg.norm(xy.max(0) - xy.min(0)))
+        diam = float(blue_norm2(xy.max(0) - xy.min(0)))
         bar_gm = sheap_idw.ring_barrier(xy, gx, gy, field, gm, 0.06 * diam, 0.16 * diam)
         bar_2 = sheap_idw.ring_barrier(
             xy, gx, gy, field, motif, 0.06 * diam, 0.16 * diam

@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=1.26", "rgsafemath>=0.9", "matplotlib>=3.8"]
+# ///
 """Cartesian MDS of the 4042 Elja LJ38 quenched minima.
 
 Pairwise Kabsch RMSD is labeled (center + proper rotation, no atom
@@ -22,6 +26,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+from rgsafemath import blue_norm2
 from matplotlib.colors import LinearSegmentedColormap
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -528,7 +533,7 @@ def rim_score(xy: np.ndarray, i_pt: int, member: np.ndarray) -> dict:
     rad = np.sqrt(((cloud - cen) ** 2).sum(1))
     rmax = float(rad.max()) if len(rad) else 0.0
     rmed = float(np.median(rad)) if len(rad) else 0.0
-    dcen = float(np.linalg.norm(xy[i_pt] - cen))
+    dcen = float(blue_norm2(xy[i_pt] - cen))
     return {
         "n": int(member.sum()),
         "r_max": rmax,
@@ -567,8 +572,8 @@ def n_blobs(xy: np.ndarray, rad: float, maxn: int = 700) -> int:
 
 
 def sep_norm(xy: np.ndarray, i: int, j: int) -> dict:
-    sep = float(np.linalg.norm(xy[i] - xy[j]))
-    diam = float(np.linalg.norm(xy.max(0) - xy.min(0)))
+    sep = float(blue_norm2(xy[i] - xy[j]))
+    diam = float(blue_norm2(xy.max(0) - xy.min(0)))
     return {"sep": sep, "diam": diam, "sep_norm": sep / max(diam, 1e-12)}
 
 
@@ -630,7 +635,7 @@ def save_xy(path: Path, xy: np.ndarray) -> None:
 def diagnose(name, xy, energy, i_gm, i_ico, gm_mask, ico_mask) -> dict:
     rel = energy - energy[i_gm]
     low = rel < 1.5
-    span = float(np.linalg.norm(xy.max(0) - xy.min(0)))
+    span = float(blue_norm2(xy.max(0) - xy.min(0)))
     blobs_all = n_blobs(xy, 0.08 * span) if span > 0 else 0
     blobs_low = n_blobs(xy[low], 0.08 * span) if low.any() else 0
     out = {

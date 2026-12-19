@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=1.26", "rgsafemath>=0.9", "matplotlib>=3.8", "scipy>=1.11", "scikit-learn"]
+# ///
 """Landscape geodesic on structure kNN of the 4042 LJ38 inherent structures.
 
 Graph lives in the xyz fingerprint, not packing-CN L1. Each minimum is
@@ -29,6 +33,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+from rgsafemath import blue_norm2, blue_norm2_rows
 from matplotlib.colors import LinearSegmentedColormap
 
 SCRIPTS = Path(__file__).resolve().parent
@@ -82,7 +87,7 @@ def load_min(path: Path):
 
 
 def sorted_pair_fp(xyz: np.ndarray) -> np.ndarray:
-    d = np.linalg.norm(xyz[:, None, :] - xyz[None, :, :], axis=2)
+    d = blue_norm2_rows(xyz[:, None, :] - xyz[None, :, :])
     iu = np.triu_indices(xyz.shape[0], k=1)
     return np.sort(d[iu])
 
@@ -534,8 +539,8 @@ def grid_index(gx, gy, p):
 
 def score_energy(name, xy, energy, gx, gy, field):
     gm, ico = xy[GM], xy[ICO]
-    sep = float(np.linalg.norm(gm - ico))
-    diam = float(np.linalg.norm(xy.max(0) - xy.min(0)))
+    sep = float(blue_norm2(gm - ico))
+    diam = float(blue_norm2(xy.max(0) - xy.min(0)))
     sep_norm = sep / max(diam, 1e-12)
     e_gm = field_at(gx, gy, field, gm)
     e_ico = field_at(gx, gy, field, ico)

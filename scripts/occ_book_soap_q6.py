@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=1.26", "rgsafemath>=0.9", "matplotlib>=3.8"]
+# ///
 """SOAP 24-D concatenated with (Q4, Q6), then MDS / asinh MDS.
 
 z-scored mean SOAP (n_r=16, n_a=8) is the connected body. The extra
@@ -22,6 +26,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+from rgsafemath import blue_norm2
 from matplotlib.colors import LinearSegmentedColormap
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -179,8 +184,8 @@ def sample(gx, gy, field, pt) -> float:
 
 
 def score(name: str, xy: np.ndarray, gx, gy, field, gm: int, ico: int) -> dict:
-    sep = float(np.linalg.norm(xy[gm] - xy[ico]))
-    diam = float(np.linalg.norm(xy.max(0) - xy.min(0)))
+    sep = float(blue_norm2(xy[gm] - xy[ico]))
+    diam = float(blue_norm2(xy.max(0) - xy.min(0)))
     sep_norm = sep / max(diam, 1e-12)
     fgm = sample(gx, gy, field, xy[gm])
     fico = sample(gx, gy, field, xy[ico])
@@ -294,15 +299,15 @@ def main() -> None:
         f"Q4 GM/ico={q4[gm]:.4f}/{q4[ico]:.4f}"
     )
     print(
-        f"HD L2 GM-ico  SOAP_z={np.linalg.norm(soap_z[gm] - soap_z[ico]):.4f}  "
-        f"Q_z={np.linalg.norm(q_z[gm] - q_z[ico]):.4f}"
+        f"HD L2 GM-ico  SOAP_z={blue_norm2(soap_z[gm] - soap_z[ico]):.4f}  "
+        f"Q_z={blue_norm2(q_z[gm] - q_z[ico]):.4f}"
     )
 
     scores = []
     maps = {}
     for w in WEIGHTS:
         hd = np.concatenate([soap_z, w * q_z], axis=1)
-        hd_split = float(np.linalg.norm(hd[gm] - hd[ico]))
+        hd_split = float(blue_norm2(hd[gm] - hd[ico]))
         for embed in ("mds", "asinh"):
             if embed == "mds":
                 xy, ev = pca2(hd)

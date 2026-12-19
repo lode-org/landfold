@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=1.26", "rgsafemath>=0.9", "matplotlib>=3.8"]
+# ///
 """SHEAP radial energy layout of the SOAP plane.
 
 SOAP 2D coords (mean_r16a8_z) keep the structure angle. Radius is a
@@ -21,6 +25,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+from rgsafemath import blue_norm2, blue_norm2_rows
 from matplotlib.colors import LinearSegmentedColormap
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -127,7 +132,7 @@ def nearest_min(mins, gx, gy, pt):
     best_d = np.inf
     for k, (_v, i, j) in enumerate(mins):
         q = np.array([gx[j], gy[i]])
-        d = float(np.linalg.norm(q - pt))
+        d = float(blue_norm2(q - pt))
         if d < best_d:
             best_d = d
             best = k
@@ -152,7 +157,7 @@ def energy_scale(z: np.ndarray, floor: float, alpha: float, clip: float = 1.6) -
 
 
 def unit_hat(vec: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    r = np.linalg.norm(vec, axis=1)
+    r = blue_norm2_rows(vec)
     hat = np.zeros_like(vec)
     mask = r > 1e-12
     hat[mask] = vec[mask] / r[mask, None]
@@ -196,8 +201,8 @@ def sheap_scale(xy: np.ndarray, z: np.ndarray, gm: int, floor: float = 0.12, alp
 
 def dual_funnel(xy, z, gm, ico, sep=1.55, floor=0.06, alpha=0.55):
     """Voronoi on the SOAP plane; each motif is the origin of an energy funnel."""
-    d_gm = np.linalg.norm(xy - xy[gm], axis=1)
-    d_ico = np.linalg.norm(xy - xy[ico], axis=1)
+    d_gm = blue_norm2_rows(xy - xy[gm])
+    d_ico = blue_norm2_rows(xy - xy[ico])
     nearer_gm = d_gm <= d_ico
     hat_g, r_g = unit_hat(xy - xy[gm])
     hat_i, r_i = unit_hat(xy - xy[ico])
@@ -227,8 +232,8 @@ def score_layout(xy, z, gm, ico, gx, gy, field) -> dict:
     ii, di = nearest_min(mins, gx, gy, xy[ico])
     finite = field[np.isfinite(field)]
     p15 = float(np.nanpercentile(finite, 15)) if finite.size else np.nan
-    diam = float(np.linalg.norm(xy.max(0) - xy.min(0)))
-    sep = float(np.linalg.norm(xy[gm] - xy[ico]))
+    diam = float(blue_norm2(xy.max(0) - xy.min(0)))
+    sep = float(blue_norm2(xy[gm] - xy[ico]))
     sep_norm = sep / max(diam, 1e-12)
     bar_gm = ring_barrier(xy, gx, gy, field, gm, 0.06 * diam, 0.18 * diam)
     bar_ico = ring_barrier(xy, gx, gy, field, ico, 0.04 * diam, 0.14 * diam)
@@ -413,7 +418,7 @@ def main() -> None:
 
     np.savetxt(DEST / "soap_sheap.xy", xy, fmt="%.8e")
     np.savetxt(DEST / "soap_dual.xy", xy_d, fmt="%.8e")
-    print(f"n_GM_funnel={rec_d.get('n_gm', int((np.linalg.norm(xy0 - xy0[gm], axis=1) <= np.linalg.norm(xy0 - xy0[ico], axis=1)).sum()))} "
+    print(f"n_GM_funnel={rec_d.get('n_gm', int((blue_norm2_rows(xy0 - xy0[gm]) <= blue_norm2_rows(xy0 - xy0[ico])).sum()))} "
           f"n_ico_funnel={rec_d.get('n_ico', -1)}")
 
     draw(

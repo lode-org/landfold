@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=1.26", "rgsafemath>=0.9", "matplotlib>=3.8", "scipy>=1.11"]
+# ///
 """Permutation-aware Hungarian RMSD map of the Elja LJ38 .min book.
 
 Full 4042 x 4042 Hungarian is O(N^2) Kabsch-assignments. This script
@@ -31,6 +35,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+from rgsafemath import blue_norm2_rows
 from matplotlib.colors import LinearSegmentedColormap
 
 try:
@@ -297,7 +302,7 @@ def nystrom_idw(xy_feat: np.ndarray, land_idx: np.ndarray, land_xy: np.ndarray, 
     feat_l = xy_feat[land_idx]
     out = np.empty((len(xy_feat), land_xy.shape[1]))
     for i in range(len(xy_feat)):
-        d = np.linalg.norm(feat_l - xy_feat[i], axis=1)
+        d = blue_norm2_rows(feat_l - xy_feat[i])
         if d.min() < 1e-14:
             out[i] = land_xy[int(np.argmin(d))]
             continue
@@ -313,14 +318,14 @@ def farthest_indices(xy: np.ndarray, k: int, must) -> np.ndarray:
     chosen = [int(i) for i in must]
     dmin = np.full(n, np.inf)
     for i in chosen:
-        dmin = np.minimum(dmin, np.linalg.norm(xy - xy[i], axis=1))
+        dmin = np.minimum(dmin, blue_norm2_rows(xy - xy[i]))
     while len(chosen) < min(k, n):
         j = int(np.argmax(dmin))
         if j in chosen:
             dmin[j] = -1.0
             continue
         chosen.append(j)
-        dmin = np.minimum(dmin, np.linalg.norm(xy - xy[j], axis=1))
+        dmin = np.minimum(dmin, blue_norm2_rows(xy - xy[j]))
     return np.unique(np.asarray(chosen, dtype=int))
 
 

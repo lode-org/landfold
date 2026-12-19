@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=1.26", "rgsafemath>=0.9", "matplotlib>=3.8"]
+# ///
 """PNAS-class hairpin landmark map: published Ceriotti vs asinh.
 
 Quality number lives in P(D,d). This panel is the map a reader sees:
@@ -15,6 +19,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+from rgsafemath import blue_norm2_rows
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "docs" / "ceriotti-figs"
@@ -56,7 +61,7 @@ def main() -> None:
     ash = load_xy(ASINH)
     # native-like = smallest radius of gyration of dihedrals about 0
     # (beta-hairpin folded landmarks sit near the published origin cluster)
-    native = hd[np.argmin(np.linalg.norm(pub, axis=1))]
+    native = hd[np.argmin(blue_norm2_rows(pub))]
     color = period_l2(hd, native)
     fig, axes = plt.subplots(1, 2, figsize=(10.4, 4.6), facecolor="white")
     for ax, xy, title in (

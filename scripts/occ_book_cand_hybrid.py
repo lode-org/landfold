@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=1.26", "rgsafemath>=0.9", "matplotlib>=3.8"]
+# ///
 """Hybrid HD distance of the Elja LJ38 DECAF occupancy book.
 
 Graph: symmetrized kNN=12 in packing L1. Edge cost is the positive
@@ -33,6 +37,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+from rgsafemath import blue_norm2
 
 SCRIPTS = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPTS))
@@ -113,8 +118,8 @@ def load_xy(path: Path) -> np.ndarray:
 
 
 def sep_of(xy: np.ndarray) -> tuple[float, float, float]:
-    sep = float(np.linalg.norm(xy[0] - xy[1]))
-    diam = float(np.linalg.norm(xy.max(0) - xy.min(0)))
+    sep = float(blue_norm2(xy[0] - xy[1]))
+    diam = float(blue_norm2(xy.max(0) - xy.min(0)))
     return sep, diam, sep / max(diam, 1e-12)
 
 
@@ -294,7 +299,7 @@ def main() -> None:
     print("Torgerson ev hybrid_lf", ev_lf)
     print(
         "hybrid vs hybrid_lf procrustes-free scale",
-        float(np.linalg.norm(xy_h) / max(np.linalg.norm(xy_lf), 1e-12)),
+        float(blue_norm2(xy_h) / max(blue_norm2(xy_lf), 1e-12)),
     )
 
     DEST.mkdir(parents=True, exist_ok=True)
