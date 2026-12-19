@@ -6,8 +6,8 @@
 """Ceriotti-class teaching FES of the Elja LJ38 book.
 
 asinh chi of n4..n13. Occupancy F/eps. xyzrender --config paton of
-the journal minima. The four panels show
-no on-map text, four corner frames, CN bars, F labels.
+the journal minima. Four corner frames with coordination
+histograms and energy labels surround the occupancy map.
 """
 
 from __future__ import annotations
@@ -20,6 +20,8 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+
+import lj38_fields as cf
 from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.offsetbox import AnnotationBbox, OffsetImage
 from PIL import Image
@@ -93,8 +95,6 @@ def xyzrender(src: Path, dest: Path) -> None:
 
 
 def write_fes(xy: np.ndarray, dest: Path, ngrid: int = 160, kt: float = 0.168):
-    import lj38_fields as cf
-
     x, y = xy[:, 0], xy[:, 1]
     xmin, xmax = float(x.min()), float(x.max())
     ymin, ymax = float(y.min()), float(y.max())
@@ -155,7 +155,6 @@ def load_frame(png: Path) -> Image.Image:
 
 
 def main() -> None:
-    cf = _cf()
     xy = load_xy(PROJ)
     e = np.loadtxt("/tmp/occ-book/lj38.energy")
     cv = np.loadtxt("/tmp/occ-book/lj38.cv")
