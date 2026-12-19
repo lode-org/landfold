@@ -1,6 +1,7 @@
 # /// script
 # requires-python = ">=3.11"
 # dependencies = [
+#   "beautifulsoup4==4.14.3",
 #   "pypandoc-binary==1.17",
 #   "shibuya==2026.1.9",
 #   "sphinx==8.2.3",
@@ -14,11 +15,14 @@
 import argparse
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
 import tomllib
+from urllib.parse import urljoin
 
+from bs4 import BeautifulSoup
 import pypandoc
 
 from check_links import check_links
@@ -29,14 +33,46 @@ DOCS = Path(__file__).resolve().parent
 ROOT = DOCS.parent
 
 
-def _build_llms_full() -> str:
-    """Concatenate docs/llms.txt and every Org source page into llms-full.txt."""
+def _build_llms_full(out_dir: Path, base_url: str) -> str:
+    """Keep figures, resolved substitutions and citations in the text manual."""
     parts = [(DOCS / "llms.txt").read_text(encoding="utf-8").strip()]
-    for org in sorted((DOCS / "orgmode").glob("*.org")):
-        parts.append(
-            f"## Source: docs/orgmode/{org.name}\n\n"
-            + org.read_text(encoding="utf-8").strip()
-        )
+    pages = (DOCS / "orgmode").glob("*.org")
+    for org in sorted(pages, key=lambda p: (p.stem != "index", p.name)):
+        page = out_dir / org.with_suffix(".html").name
+        url = urljoin(base_url.rstrip("/") + "/", page.name)
+        soup = BeautifulSoup(page.read_text(encoding="utf-8"), "html.parser")
+        article = soup.select_one("article[role=main]")
+        if article is None or article.h1 is None:
+            raise ValueError(f"Missing manual article in {page}")
+        # Keep the citation card and the full bibliography once. Search, copy
+        # and export controls only make sense in the interactive manual.
+        for control in article.select(
+            ".headerlink, .ookcite-widget, .ook-bib-head, .ook-card-head, "
+            "script, style, button"
+        ):
+            control.decompose()
+        for tag, attr in (("a", "href"), ("img", "src")):
+            for element in article.select(f"{tag}[{attr}]"):
+                element[attr] = urljoin(url, element[attr])
+        for pre in article.select("pre"):
+            block = pre.find_parent(class_=re.compile(r"^highlight-"))
+            if block:
+                lang = next(c[10:] for c in block["class"] if c.startswith("highlight-"))
+                if lang != "default":
+                    pre["class"] = [lang]
+        markdown = subprocess.run(
+            [
+                pypandoc.get_pandoc_path(),
+                "--from=html+tex_math_single_backslash",
+                "--to=gfm-raw_html+tex_math_dollars",
+                "--wrap=none",
+            ],
+            input=str(article),
+            text=True,
+            capture_output=True,
+            check=True,
+        ).stdout.strip()
+        parts.append(f"{markdown}\n\n[Read this page]({url})")
     return "\n\n---\n\n".join(parts) + "\n"
 
 
@@ -125,7 +161,9 @@ def main():
             ],
             check=True,
         )
-        (out_dir / "llms-full.txt").write_text(_build_llms_full(), encoding="utf-8")
+        (out_dir / "llms-full.txt").write_text(
+            _build_llms_full(out_dir, args.base_url), encoding="utf-8"
+        )
         check_links(out_dir)
 
 

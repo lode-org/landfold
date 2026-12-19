@@ -21,15 +21,18 @@
 - `landfold mds`: Classical Torgerson MDS initialization (`--distances` emits sign-invariant pairwise distances)
 - `landfold fes`: Free-energy surface occupancy heatmaps (`F = -ln(rho / rho_max)`) and coordination-number histograms
 
-## Documentation pages (Org-mode sources under `docs/orgmode/`)
+## Documentation pages
 
-- [Overview](https://landfold.rgoswami.me/index.html) (`docs/orgmode/index.org`)
-- [Getting started](https://landfold.rgoswami.me/getting-started.html) (`docs/orgmode/getting-started.org`)
-- [Specification](https://landfold.rgoswami.me/spec.html) (`docs/orgmode/spec.org`)
+- [Overview](https://landfold.rgoswami.me/index.html)
+- [Getting started](https://landfold.rgoswami.me/getting-started.html)
+- [Where do the 64 minima go?](https://landfold.rgoswami.me/minima.html)
+- [Specification](https://landfold.rgoswami.me/spec.html)
+- [Cite the calculation](https://landfold.rgoswami.me/references.html)
+- [Which downloads count?](https://landfold.rgoswami.me/stats.html)
 
 ## Ecosystem
 
 - [eindir](https://eindir.rgoswami.me) — Typed primitives for ND objectives and sampling
-- [readcon](https://readcon.rgoswami.me) — CON/CONVEL trajectory ingestion (`readcon-core` v0.26.0, `--features readcon`)
+- [readcon](https://readcon.rgoswami.me) — CON/CONVEL trajectory ingestion (`readcon-core`, `--features readcon`)
 - [chemparseplot](https://chemparseplot.rgoswami.me) — Plotting and representation utilities (`landfold[chemparseplot]`)
 - [rgpycrumbs](https://rgpycrumbs.rgoswami.me) — Chemical physics utilities and CLI plotting bridges
