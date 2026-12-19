@@ -759,13 +759,11 @@ impl FreeEnergy {
         provenance: Option<&Provenance>,
     ) -> std::io::Result<()> {
         self.validate_state_for_io()?;
-        if let Some(kt_val) = kt {
-            if !kt_val.is_finite() || kt_val <= 0.0 {
-                return Err(std::io::Error::new(
-                    std::io::ErrorKind::InvalidInput,
-                    "kt must be finite and positive",
-                ));
-            }
+        if kt.is_some_and(|value| !value.is_finite() || value <= 0.0) {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "kt must be finite and positive",
+            ));
         }
         let encoded_provenance =
             if let Some(prov) = provenance {
