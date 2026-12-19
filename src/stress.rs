@@ -527,51 +527,60 @@ impl Stress {
     #[cfg(feature = "parallel")]
     fn eval_parallel(&self, coords: ArrayView1<f64>, d: usize) -> StressEval {
         use rayon::prelude::*;
+        use rgsafemath_core::Sum2;
+
         let n = self.n;
         debug_assert_eq!(coords.len(), n * d);
-        let coords = coords.as_slice().expect("packed coords contiguous");
-        let hd = self.hd.as_slice().expect("hd contiguous");
-        let fhd = self.fhd.as_slice().expect("fhd contiguous");
-        let weights = self
-            .weights
-            .as_ref()
-            .map(|w| w.as_slice().expect("w contiguous"));
-        let omix = 1.0 - self.imix;
-        let (pval, tw, pgrad) = (0..n)
+        let data = PairData {
+            n,
+            d,
+            coords: coords.as_slice().expect("packed coords contiguous"),
+            hd: self.hd.as_slice().expect("hd contiguous"),
+            fhd: self.fhd.as_slice().expect("fhd contiguous"),
+            weights: self
+                .weights
+                .as_ref()
+                .map(|w| w.as_slice().expect("w contiguous")),
+            omix: 1.0 - self.imix,
+        };
+
+        // The line search depends on the last bits of both χ and ∇χ.
+        // Indexed blocks fix the summation order independently of work
+        // stealing. Cap the number of partial gradients for large maps.
+        let rows = n.div_ceil(64).max(16);
+        let blocks: Vec<_> = (0..n.div_ceil(rows))
             .into_par_iter()
-            .fold(
-                || (0.0, 0.0, vec![0.0; n * d]),
-                |mut acc, i| {
-                    let data = PairData {
-                        n,
-                        d,
-                        coords,
-                        hd,
-                        fhd,
-                        weights,
-                        omix,
-                    };
-                    let mut pair_acc = PairAccum {
-                        value: &mut acc.0,
-                        weight: &mut acc.1,
-                        grad: &mut acc.2,
-                    };
-                    self.pair_kernel(i, &data, &mut pair_acc);
-                    acc
-                },
-            )
-            .reduce(
-                || (0.0, 0.0, vec![0.0; n * d]),
-                |mut a, b| {
-                    a.0 += b.0;
-                    a.1 += b.1;
-                    for (x, y) in a.2.iter_mut().zip(b.2) {
-                        *x += y;
-                    }
-                    a
-                },
-            );
-        Self::finish(pval, tw, pgrad)
+            .map(|block| {
+                let start = block * rows;
+                let end = (start + rows).min(n);
+                let mut value = 0.0;
+                let mut weight = 0.0;
+                // In row i every other site has index j < i.
+                let mut grad = vec![0.0; end * d];
+                let mut acc = PairAccum {
+                    value: &mut value,
+                    weight: &mut weight,
+                    grad: &mut grad,
+                };
+                for i in start..end {
+                    self.pair_kernel(i, &data, &mut acc);
+                }
+                (value, weight, grad)
+            })
+            .collect();
+
+        let mut value = Sum2::new();
+        let mut weight = Sum2::new();
+        let mut grad = vec![Sum2::new(); n * d];
+        for (v, w, g) in blocks {
+            value.add(v);
+            weight.add(w);
+            for (total, part) in grad.iter_mut().zip(g) {
+                total.add(part);
+            }
+        }
+        let packed = grad.into_iter().map(|x| x.value()).collect();
+        Self::finish(value.value(), weight.value(), packed)
     }
 
     /// Pointwise χ for out-of-sample / grid projection of point `skip`.
@@ -1024,6 +1033,41 @@ mod tests {
         assert_relative_eq!(a.value, b.value, epsilon = 1e-14);
         for k in 0..6 {
             assert_relative_eq!(a.grad[k], b.grad[k], epsilon = 1e-14);
+        }
+    }
+
+    #[cfg(feature = "parallel")]
+    #[test]
+    fn weighted_stress_and_gradient_are_reproducible_across_thread_counts() {
+        let n = 131;
+        let points = Array::from_shape_fn((n, 3), |(i, j)| ((i + 2 * j) as f64).sin());
+        let hd = pairwise_euclid(points.view()).unwrap();
+        let t = Transfer::xsigmoid(1.0, 4.0, 3.0).unwrap();
+        let mut fhd = hd.clone();
+        crate::pairwise::apply_transfer(&mut fhd, &t).unwrap();
+        let weights = Array1::from_shape_fn(n, |i| 1.0 / (1 + i % 11) as f64);
+        let stress = Stress::new(hd, fhd, t, 0.1, Some(weights), None).unwrap();
+        let x = Array1::from_shape_fn(2 * n, |i| (i as f64 / 3.0).cos());
+        let evaluate = |threads| {
+            let pool = rayon::ThreadPoolBuilder::new()
+                .num_threads(threads)
+                .build()
+                .unwrap();
+            pool.install(|| stress.try_eval(x.view(), 2).unwrap())
+        };
+        let reference = evaluate(1);
+        let serial = stress.eval_serial(x.view(), 2);
+        assert_relative_eq!(reference.value, serial.value, epsilon = 1e-14);
+        for (a, b) in reference.grad.iter().zip(&serial.grad) {
+            assert_relative_eq!(a, b, epsilon = 1e-14);
+        }
+        for threads in [2, 4, 2] {
+            let result = evaluate(threads);
+            assert_eq!(result.value.to_bits(), reference.value.to_bits());
+            assert_eq!(
+                result.grad.mapv(f64::to_bits),
+                reference.grad.mapv(f64::to_bits)
+            );
         }
     }
 
