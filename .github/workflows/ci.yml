@@ -68,7 +68,7 @@ jobs:
         run: |
           cargo metadata --locked --no-deps --format-version 1 >/dev/null
           bash scripts/check_pyo3_pin.sh
-          python3 -m unittest discover -s docs -p 'test_*.py'
+          python3 -B -m unittest discover -s docs -p 'test_*.py'
       - name: Check optional reader isolation
         run: |
           ! cargo tree --locked --no-default-features --depth 1 | grep -E 'hdf5|readcon|chemfiles'
