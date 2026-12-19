@@ -1,7 +1,7 @@
 {
   "0.4.0": {
-    "landfold-0.4.0-linux-x86_64": "eaa010b1ae024b81783cbdc288c5f7f5eac3f7409bed518b129d652494d54a87",
-    "landfold-0.4.0-cp312-cp312-manylinux_2_35_x86_64.whl": "0d7b90c67adf7264b2d0920b3271938e0e84e78e8910605e2c801ee4fa4afd7e"
+    "landfold-0.4.0-linux-x86_64": "7b0d93179ba5e92cea505f8394ca0215f9fae5882ca9ed19a9c36869f6daf11b",
+    "landfold-0.4.0-cp312-cp312-manylinux_2_35_x86_64.whl": "970fe94f2eac94c086efbb6c64572e0c32cf2733eff68b29e1e6c7a84373d69e"
   },
   "0.2.0": {
     "landfold-0.2.0-cp312-cp312-manylinux_2_35_x86_64.whl": "b9118d686943c80850b1cff15c5044e9e03717e24147f184d517a16d1bd70677",
