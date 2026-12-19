@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=1.26", "rgsafemath>=0.9", "matplotlib>=3.8"]
+# ///
 """SOAP-like Gaussian neighbor-density map of the Elja LJ38 book.
 
 Each inherent structure is a permutation-invariant fingerprint:
@@ -26,6 +30,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+from rgsafemath import blue_norm2, blue_norm2_rows
 from matplotlib.colors import LinearSegmentedColormap
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -66,7 +71,7 @@ def load_min(path: Path, n_atoms: int = N_ATOMS) -> tuple[np.ndarray, np.ndarray
 
 
 def pairwise_d(pos: np.ndarray) -> np.ndarray:
-    d = np.linalg.norm(pos[:, None, :] - pos[None, :, :], axis=-1)
+    d = blue_norm2_rows(pos[:, None, :] - pos[None, :, :])
     np.fill_diagonal(d, np.inf)
     return d
 
@@ -90,7 +95,7 @@ def angle_hist(pos: np.ndarray, d: np.ndarray, n_a: int) -> np.ndarray:
         if js.size < 2:
             continue
         vecs = pos[js] - pos[i]
-        vecs /= np.clip(np.linalg.norm(vecs, axis=1, keepdims=True), 1e-12, None)
+        vecs /= np.clip(blue_norm2_rows(vecs)[..., None], 1e-12, None)
         c = np.clip(vecs @ vecs.T, -1.0, 1.0)
         ii, jj = np.triu_indices(js.size, k=1)
         ang = np.arccos(c[ii, jj])
@@ -276,12 +281,12 @@ def farthest(xy: np.ndarray, k: int, must) -> np.ndarray:
     chosen = [int(i) for i in must]
     dmin = np.full(n, np.inf)
     for i in chosen:
-        dmin = np.minimum(dmin, np.linalg.norm(xy - xy[i], axis=1))
+        dmin = np.minimum(dmin, blue_norm2_rows(xy - xy[i]))
     k = min(max(k, len(chosen)), n)
     while len(chosen) < k:
         j = int(np.argmax(dmin))
         chosen.append(j)
-        dmin = np.minimum(dmin, np.linalg.norm(xy - xy[j], axis=1))
+        dmin = np.minimum(dmin, blue_norm2_rows(xy - xy[j]))
     return np.unique(np.asarray(chosen, dtype=int))
 
 
@@ -332,7 +337,7 @@ def nw_field(xy, values, pts, val, kernel: str, ell: float, ngrid=NGRID, pad=0.0
         num = k @ val
         den = np.clip(k.sum(1), 1e-12, None)
         field[i0:i1] = (num / den).reshape((i1 - i0, ngrid))
-    diam = float(np.linalg.norm(xy.max(0) - xy.min(0)))
+    diam = float(blue_norm2(xy.max(0) - xy.min(0)))
     mask = support(xy, xx, yy, pts, cut=0.10 * max(diam, 1e-9))
     field = np.where(mask, np.clip(field, 0.0, EMAX), np.nan)
     return gx, gy, field
@@ -358,7 +363,7 @@ def nn_field(xy, values, ngrid=NGRID, pad=0.08, k: int = 4):
             w = 1.0 / np.clip(dd, 1e-12, None)
             pred = (w * values[part]).sum(1) / w.sum(1)
         field[i0:i1] = pred.reshape((i1 - i0, ngrid))
-    diam = float(np.linalg.norm(xy.max(0) - xy.min(0)))
+    diam = float(blue_norm2(xy.max(0) - xy.min(0)))
     mask = support(xy, xx, yy, xy, cut=0.10 * max(diam, 1e-9))
     field = np.where(mask, np.clip(field, 0.0, EMAX), np.nan)
     return gx, gy, field
@@ -417,7 +422,7 @@ def nearest_min(mins, gx, gy, pt):
     best_d = np.inf
     for k, (v, i, j) in enumerate(mins):
         q = np.array([gx[j], gy[i]])
-        d = float(np.linalg.norm(q - pt))
+        d = float(blue_norm2(q - pt))
         if d < best_d:
             best_d = d
             best = k
@@ -426,8 +431,8 @@ def nearest_min(mins, gx, gy, pt):
 
 def score_energy(name: str, xy: np.ndarray, gx, gy, field) -> dict:
     gm, ico = xy[GM_IDX], xy[ICO_IDX]
-    sep = float(np.linalg.norm(gm - ico))
-    diam = float(np.linalg.norm(xy.max(0) - xy.min(0)))
+    sep = float(blue_norm2(gm - ico))
+    diam = float(blue_norm2(xy.max(0) - xy.min(0)))
     sep_norm = sep / max(diam, 1e-12)
     e_gm = field_at(gx, gy, field, gm)
     e_ico = field_at(gx, gy, field, ico)
@@ -565,7 +570,7 @@ def cellmin_field(xy, values, ngrid=NGRID, pad=0.08, sigma: float = 2.6):
     num = blur2d(np.where(obs, grid, 0.0), sigma=sigma)
     den = blur2d(obs.astype(float), sigma=sigma)
     blur = num / np.clip(den, 1e-12, None)
-    diam = float(np.linalg.norm(xy.max(0) - xy.min(0)))
+    diam = float(blue_norm2(xy.max(0) - xy.min(0)))
     mask = support(xy, xx, yy, xy, cut=0.10 * max(diam, 1e-9)) & (den > 0.06)
     field = np.where(mask, np.clip(blur, 0.0, EMAX), np.nan)
     return gx, gy, field
@@ -585,7 +590,7 @@ def fill_all(xy: np.ndarray, rel: np.ndarray):
     idx = inducing(xy, rel)
     pts = xy[idx]
     val = rel[idx]
-    diam = float(np.linalg.norm(xy.max(0) - xy.min(0)))
+    diam = float(blue_norm2(xy.max(0) - xy.min(0)))
     ell = 0.045 * max(diam, 1e-9)
     out = {}
     out["imq"] = nw_field(xy, rel, pts, val, "imq", ell)
@@ -596,7 +601,7 @@ def fill_all(xy: np.ndarray, rel: np.ndarray):
 
 
 def describe_split(fp: np.ndarray) -> dict:
-    d = float(np.linalg.norm(fp[GM_IDX] - fp[ICO_IDX]))
+    d = float(blue_norm2(fp[GM_IDX] - fp[ICO_IDX]))
     # median pairwise of a 200-point subsample
     rng = np.random.default_rng(0)
     take = rng.choice(len(fp), size=min(200, len(fp)), replace=False)
