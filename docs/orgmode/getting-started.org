@@ -36,6 +36,21 @@ for unit in (1e-200, 1.0, 1e200):
 Each call gives five after dividing by the unit. The same distance
 enters the two reference distances for the basin coordinate.
 
+** Package a Linux release
+
+From the checkout root, run =bash scripts/package_linux.sh=. It builds
+the program and a CPython 3.12 wheel, runs the Python examples against
+the wheel and writes both files and =SHA256SUMS= under =dist/vVERSION=.
+
+Enter those filenames and SHA-256 digests in =docs/releases.json=.
+Keep each release in its own directory. The manual build checks both
+files for every version, fetching published copies for any missing
+local files. A mismatched checksum stops publication.
+
+#+begin_src sh
+uv run --script docs/build.py --output docs/build --downloads dist
+#+end_src
+
 * Map 3,451 structures
 
 The [[file:../../examples/cosmo-lj38/README.org][LJ38 example]] ships with the ten coordination descriptors and a

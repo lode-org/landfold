@@ -22,6 +22,7 @@ import tomllib
 import pypandoc
 
 from check_links import check_links
+from downloads import stage_downloads
 from fetch_figures import fetch_figures
 
 DOCS = Path(__file__).resolve().parent
@@ -55,7 +56,14 @@ def main():
         default="https://landfold.rgoswami.me/",
         help="absolute documentation root for canonical URLs",
     )
-    parser.add_argument("--offline", action="store_true", help="use cached figures and bibliography only")
+    parser.add_argument(
+        "--downloads", default=ROOT / "dist", type=Path,
+        help="directory of versioned Linux releases (defaults to dist)",
+    )
+    parser.add_argument(
+        "--offline", action="store_true",
+        help="require local figures, downloads and bibliography",
+    )
     args = parser.parse_args()
     head = subprocess.run(
         ["git", "-C", str(ROOT), "rev-parse", "HEAD"],
@@ -88,6 +96,7 @@ def main():
                 check=True,
             )
         out_dir = args.output.resolve()
+        stage_downloads(source, out_dir, args.downloads, offline=args.offline)
         subprocess.run(
             [
                 sys.executable,

@@ -84,5 +84,6 @@ stress definitions, solvers, and the C++ oracle parity contract.
    Maps of quenched minima <minima>
    Specification <spec>
    References and software <references>
+   Linux releases <downloads/index>
    Download counts <stats>
 #+end_export
