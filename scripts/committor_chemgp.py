@@ -22,6 +22,7 @@ import numpy as np
 from scipy.special import expit, logit
 
 matplotlib.use("Agg")
+import matplotlib.patheffects as effects
 import matplotlib.pyplot as plt
 from matplotlib.colors import LinearSegmentedColormap
 
@@ -101,17 +102,19 @@ def compare(xy, pb, field, pick):
                     linewidths=0.15, edgecolors=PAPER)
     mesh = axes[1].pcolormesh(field.x, field.y, probability, shading="nearest",
                               cmap=COLOURS, vmin=0, vmax=1, rasterized=True)
-    axes[1].scatter(*xy[pick].T, s=3, color=INK, edgecolors=PAPER, linewidths=0.25)
+    axes[1].scatter(*xy[pick].T, s=3, color=INK, edgecolors=PAPER, linewidths=0.35, zorder=3)
     contours = axes[1].contour(field.x, field.y, field.relative_variance,
                                levels=[0.05, 0.5, 0.95], colors=INK, linestyles="dashed",
                                linewidths=0.85)
-    axes[1].clabel(contours, fmt="%g", fontsize=9, inline_spacing=4)
+    contours.set_path_effects([effects.withStroke(linewidth=1.75, foreground=PAPER)])
+    for text in axes[1].clabel(contours, fmt="%g", fontsize=10, inline_spacing=4):
+        text.set_path_effects([effects.withStroke(linewidth=2.4, foreground=PAPER)])
     cax = fig.add_axes([0.077, 0.117, 0.392, 0.018])
     bar = fig.colorbar(mesh, cax=cax, orientation="horizontal", ticks=np.linspace(0, 1, 5))
     bar.outline.set_visible(False)
     bar.ax.tick_params(length=0, labelsize=10)
     fig.text(0.56, 0.133, "Dashed lines mark relative variance in the log odds.", size=11)
-    fig.text(0.56, 0.094, "Predictions away from the dots are extrapolations.", size=11, color=TEXT)
+    fig.text(0.56, 0.094, "Beyond the sampled region, the model extrapolates.", size=11, color=TEXT)
     fig.text(0.055, 0.026, "Data adapted from Michele Ceriotti  ·  Statistical methods in atomistic "
              "computer simulations, exercise 5  ·  CC BY-SA 4.0", size=9, color=TEXT)
     return fig, probability
