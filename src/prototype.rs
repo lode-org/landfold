@@ -5,6 +5,7 @@
 //! row receives the label of its prototype.
 
 use ndarray::{Array2, ArrayView1, ArrayView2};
+use rgsafemath_core::{Sum2, blue_norm2};
 
 use crate::error::{LandfoldError, Result};
 
@@ -101,42 +102,32 @@ pub fn gaussian_prototype_partition(
             "prototype bandwidth fraction must be finite and nonnegative".into(),
         ));
     }
-    let weights = row_weights(weights, n)?;
-
-    let mut centered = Array2::zeros((n, width));
-    for axis in 0..width {
-        let mean = points.column(axis).sum() / n as f64;
-        for row in 0..n {
-            centered[(row, axis)] = points[(row, axis)] - mean;
-        }
+    let mut weights = row_weights(weights, n)?;
+    if dedup_fraction == 0.0 && bandwidth_fraction == 0.0 {
+        return Ok(collapse_rows(points, &weights, 0.0).row_to_prototype);
     }
-    let mut scale = 0.0;
-    for row in centered.rows() {
-        let norm = row.iter().map(|value| value * value).sum::<f64>().sqrt();
-        if norm > scale {
-            scale = norm;
-        }
-    }
-    if scale == 0.0 {
+    let Some(centered) = unit_radius_cloud(points) else {
         return Ok(vec![0; n]);
+    };
+    // Only relative weights enter the shift. A group of large, finite
+    // observations can have a total weight outside the floating-point range.
+    let peak = weights.iter().copied().fold(0.0, f64::max);
+    if peak > 0.0 {
+        for weight in &mut weights {
+            *weight /= peak;
+        }
     }
-
     let PrototypeCollapse {
         prototypes,
         weights: prototype_weights,
         row_to_prototype,
         ..
-    } = collapse_rows(centered.view(), &weights, dedup_fraction * scale);
-    let bandwidth = bandwidth_fraction * scale;
-    if bandwidth == 0.0 {
+    } = collapse_rows(centered.view(), &weights, dedup_fraction);
+    if bandwidth_fraction == 0.0 {
         return Ok(row_to_prototype);
     }
-    if !(bandwidth * bandwidth).is_normal() {
-        return Err(LandfoldError::Msg(
-            "prototype bandwidth square must be a normal positive finite value".into(),
-        ));
-    }
-    let prototype_labels = weighted_gaussian_shift(&prototypes, &prototype_weights, bandwidth)?;
+    let prototype_labels =
+        weighted_gaussian_shift(&prototypes, &prototype_weights, bandwidth_fraction)?;
     Ok(row_to_prototype
         .into_iter()
         .map(|prototype| prototype_labels[prototype])
@@ -252,14 +243,40 @@ fn row_weights(weights: Option<&[f64]>, rows: usize) -> Result<Vec<f64>> {
     }
 }
 
-fn squared(left: ArrayView1<f64>, right: &[f64]) -> f64 {
-    left.iter()
-        .zip(right)
-        .map(|(a, b)| {
-            let delta = a - b;
-            delta * delta
-        })
-        .sum()
+/// Translate each coordinate to its midrange before scaling. A constant
+/// column can be arbitrarily larger than the distances in the other axes.
+/// The midrange also keeps opposite finite extrema representable.
+fn unit_radius_cloud(points: ArrayView2<f64>) -> Option<Array2<f64>> {
+    let mut centered = Array2::zeros(points.dim());
+    let mut extent = 0.0_f64;
+    for (mut column, values) in centered.columns_mut().into_iter().zip(points.columns()) {
+        let lo = values.iter().copied().fold(f64::INFINITY, f64::min);
+        let hi = values.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+        let origin = lo.midpoint(hi);
+        for (x, &value) in column.iter_mut().zip(values) {
+            *x = value - origin;
+            extent = extent.max(x.abs());
+        }
+    }
+    if extent == 0.0 {
+        return None;
+    }
+    for mut column in centered.columns_mut() {
+        let mut total = Sum2::new();
+        for x in &mut column {
+            *x /= extent;
+            total.add(*x);
+        }
+        let mean = total.value() / column.len() as f64;
+        column.mapv_inplace(|x| x - mean);
+    }
+    let radius = centered
+        .rows()
+        .into_iter()
+        .map(|row| blue_norm2(row.as_slice().expect("owned row-major cloud")))
+        .fold(0.0_f64, f64::max);
+    centered.mapv_inplace(|x| x / radius);
+    Some(centered)
 }
 
 fn euclidean(point: ArrayView1<f64>, centroid: &[f64]) -> f64 {
@@ -280,7 +297,6 @@ fn collapse_rows(points: ArrayView2<f64>, weights: &[f64], tolerance: f64) -> Pr
     let n = points.nrows();
     let mut order: Vec<usize> = (0..n).collect();
     order.sort_by(|&left, &right| row_lexicographic(&points, left, right));
-    let tolerance_sq = tolerance * tolerance;
     let mut prototypes: Vec<Vec<f64>> = Vec::new();
     let mut prototype_weights = Vec::new();
     let mut counts = Vec::new();
@@ -293,7 +309,7 @@ fn collapse_rows(points: ArrayView2<f64>, weights: &[f64], tolerance: f64) -> Pr
         }
         let mut matched = None;
         for prototype in window_start..prototypes.len() {
-            if squared(points.row(row), &prototypes[prototype]) <= tolerance_sq {
+            if euclidean(points.row(row), &prototypes[prototype]) <= tolerance {
                 matched = Some(prototype);
                 break;
             }
@@ -325,14 +341,8 @@ fn weighted_gaussian_shift(
 ) -> Result<Vec<usize>> {
     let count = prototypes.len();
     let width = prototypes.first().map_or(0, Vec::len);
-    let inv_two_h2 = 0.5 / (bandwidth * bandwidth);
-    if !inv_two_h2.is_finite() {
-        return Err(LandfoldError::Msg(
-            "prototype bandwidth square must be a normal positive finite value".into(),
-        ));
-    }
-    let convergence_sq = (MEAN_SHIFT_TOLERANCE * bandwidth).powi(2);
-    let merge_sq = (MEAN_SHIFT_MERGE_FACTOR * bandwidth).powi(2);
+    let support = (2.0 * MEAN_SHIFT_KERNEL_CUTOFF).sqrt();
+    let distance = |a: &[f64], b: &[f64]| crate::metric::stable_euclid(a.iter(), b.iter());
     let mut seeds: Vec<usize> = (0..count).collect();
     seeds.sort_by(|&left, &right| {
         weights[right]
@@ -344,51 +354,42 @@ fn weighted_gaussian_shift(
     let mut labels = vec![0usize; count];
     for &seed in &seeds {
         let mut position = prototypes[seed].clone();
+        let mut next = vec![0.0; width];
+        let mut numerator = vec![Sum2::new(); width];
         for _ in 0..MEAN_SHIFT_ITERS {
-            let mut numerator = vec![0.0; width];
-            let mut denominator = 0.0;
+            numerator.fill(Sum2::new());
+            let mut denominator = Sum2::new();
             for (index, prototype) in prototypes.iter().enumerate() {
-                let mut distance_sq = 0.0;
-                for axis in 0..width {
-                    let delta = position[axis] - prototype[axis];
-                    distance_sq += delta * delta;
-                }
-                let argument = distance_sq * inv_two_h2;
-                if argument <= MEAN_SHIFT_KERNEL_CUTOFF {
-                    let weight = weights[index] * (-argument).exp();
-                    denominator += weight;
-                    for axis in 0..width {
-                        numerator[axis] += weight * prototype[axis];
+                let ratio = distance(&position, prototype) / bandwidth;
+                if ratio <= support {
+                    let weight = weights[index] * (-0.5 * ratio * ratio).exp();
+                    denominator.add(weight);
+                    for (sum, &x) in numerator.iter_mut().zip(prototype) {
+                        sum.add_prod(weight, x);
                     }
                 }
             }
-            if denominator <= 0.0 || !denominator.is_finite() {
+            let total = denominator.value();
+            if total <= 0.0 {
                 break;
             }
-            let mut shift_sq = 0.0;
-            for axis in 0..width {
-                let next = numerator[axis] / denominator;
-                let delta = next - position[axis];
-                shift_sq += delta * delta;
-                position[axis] = next;
+            for (x, sum) in next.iter_mut().zip(&numerator) {
+                *x = sum.value() / total;
             }
-            if !shift_sq.is_finite() {
+            let shift = distance(&position, &next);
+            if !shift.is_finite() {
                 return Err(LandfoldError::Msg(
                     "prototype mean shift left the finite range".into(),
                 ));
             }
-            if shift_sq <= convergence_sq {
+            std::mem::swap(&mut position, &mut next);
+            if shift / bandwidth <= MEAN_SHIFT_TOLERANCE {
                 break;
             }
         }
         let mut matched = None;
         for (label, center) in centers.iter().enumerate() {
-            let mut distance_sq = 0.0;
-            for axis in 0..width {
-                let delta = position[axis] - center[axis];
-                distance_sq += delta * delta;
-            }
-            if distance_sq <= merge_sq {
+            if distance(&position, center) / bandwidth <= MEAN_SHIFT_MERGE_FACTOR {
                 matched = Some(label);
                 break;
             }
