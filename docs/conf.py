@@ -143,7 +143,7 @@ def _register_previews(app, env):
     figures = (root / "_figures").resolve()
     pinned = {figures / row.split()[1] for row in rows if row.strip()}
     for source, (_, name) in env.images.items():
-        if not source.endswith("-web.png") or (root / source).resolve() not in pinned:
+        if not source.endswith(".png") or (root / source).resolve() not in pinned:
             continue
         for scheme in ("light", "dark"):
             variant = f"{source.removesuffix('.png')}-{scheme}.png"
@@ -155,11 +155,11 @@ def _register_previews(app, env):
 def _preview_html(app, _page, _template, context, _tree):
     """Preserve the fallback image, its alternative text and the print link."""
     body = context.get("body", "")
-    if "-web" not in body:
+    if "_images/" not in body:
         return
     choices = {}
     for source, name in app.builder.images.items():
-        if not source.endswith(("-web-light.png", "-web-dark.png")):
+        if "_figures/" not in source or not source.endswith(("-light.png", "-dark.png")):
             continue
         base, suffix = name.rsplit("-", 1)
         url = context["pathto"](f"{app.builder.imagedir}/{base}.png", resource=True)

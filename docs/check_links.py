@@ -107,7 +107,7 @@ def check_links(root):
     previews = set().union(*(doc.previews for doc in documents.values()))
     for row in pin.read_text(encoding="utf-8").splitlines()[1:]:
         name = Path(row.split()[1]).name
-        if name.endswith(("-web-dark.png", "-web-light.png")) and name not in previews:
+        if name.endswith(("-dark.png", "-light.png")) and name not in previews:
             errors.add(f"Missing preview {name} in the manual")
     if errors:
         raise SystemExit("\n".join(sorted(errors)))
