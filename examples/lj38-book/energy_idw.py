@@ -119,7 +119,6 @@ def paint(xy, energy, path, title, *, method, gm=None, ico=None, length=None):
     if not np.isfinite(field).all():
         raise ValueError("the fitted field contains missing values")
 
-    ink, muted, paper = "#0e2438", "#455c6a", "#f9f8f3"
     cmap = LinearSegmentedColormap.from_list(
         "depth", ["#191939", "#323275", "#265ba1", "#168b9b", "#58b99b", "#d9dc79", "#ffeaba"]
     )
@@ -127,90 +126,109 @@ def paint(xy, energy, path, title, *, method, gm=None, ico=None, length=None):
     map_width = 4.65 * ratio
     w, h = map_width + 4.63, 7.68
     right = map_width + 1.58
-    plt.rcParams.update({
-        "font.family": (["Atkinson Hyperlegible Next", "DejaVu Sans"]
-                        if "Atkinson Hyperlegible Next" in font_manager.get_font_names()
-                        else ["DejaVu Sans"]),
-        "text.color": ink, "axes.labelcolor": ink, "axes.edgecolor": muted,
-        "xtick.color": muted, "ytick.color": muted, "pdf.fonttype": 42,
-    })
-    fig = plt.figure(figsize=(w, h), facecolor=paper)
-    def panel(left, bottom, width, height):
-        return fig.add_axes([left / w, bottom / h, width / w, height / h], facecolor=paper)
 
-    def label(left, bottom, text, size, **kwargs):
-        fig.text(left / w, bottom / h, text, fontsize=size, **kwargs)
+    def draw(dark):
+        if dark:
+            ink, muted, paper = "#e1edf4", "#b1cad8", "#101e2a"
+            teal, grid_colour, outline = "#7bdacb", "#385464", paper
+        else:
+            ink, muted, paper = "#0e2438", "#455c6a", "#f9f8f3"
+            teal, grid_colour, outline = "#006b68", "#cdd6d6", "white"
+        plt.rcParams.update({
+            "font.family": (["Atkinson Hyperlegible Next", "DejaVu Sans"]
+                            if "Atkinson Hyperlegible Next" in font_manager.get_font_names()
+                            else ["DejaVu Sans"]),
+            "text.color": ink, "axes.labelcolor": ink, "axes.edgecolor": muted,
+            "xtick.color": muted, "ytick.color": muted, "pdf.fonttype": 42,
+        })
+        fig = plt.figure(figsize=(w, h), facecolor=paper)
+        def panel(left, bottom, width, height):
+            return fig.add_axes([left / w, bottom / h, width / w, height / h], facecolor=paper)
 
-    model = "Gaussian process" if method == "gp" else "Inverse distance weighting"
-    label(0.73, 7.24, "LANDFOLD     /     QUENCHED ENERGY", 10, weight="bold", color="#006b68")
-    label(0.70, 6.72, title, 23, weight="bold")
-    label(0.73, 6.39, f"{model}   ·   {len(energy):,} structures", 12, color=muted)
-    ax = panel(0.77, 1.47, map_width, 4.65)
-    heat = ax.pcolormesh(x, y, field, shading="auto", rasterized=True, cmap=cmap, norm=norm)
-    ax.set(xlim=(x[0], x[-1]), ylim=(y[0], y[-1]), xlabel="Coordinate 1", ylabel="Coordinate 2")
-    ax.set_aspect("equal")
-    ax.xaxis.set_major_locator(MaxNLocator(5))
-    ax.yaxis.set_major_locator(MaxNLocator(5))
-    ax.tick_params(labelsize=9)
-    keys = []
-    if uncertainty is not None:
-        variance = uncertainty.reshape(field.shape)
-        for level, style in [(0.05, ":"), (0.50, "--"), (0.95, "-")]:
-            if variance.min() < level < variance.max():
-                ax.contour(x, y, variance, levels=[level], colors=[ink], linewidths=1.6,
-                           linestyles=style, alpha=0.76)
-                ax.contour(x, y, variance, levels=[level], colors=["white"], linewidths=0.8,
-                           linestyles=style)
-                keys.append(Line2D([], [], color=ink, ls=style, lw=1.6, label=f"{level:.0%}"))
-    dots = dict(cmap=cmap, norm=norm, s=30 if len(z) < 150 else 9,
-                linewidths=0.8, edgecolors="white", zorder=4)
-    ax.scatter(*xy.T, c=z, **dots)
-    bar = fig.colorbar(heat, cax=panel(0.77, 0.69, map_width, 0.13), orientation="horizontal")
-    bar.set_label(r"Energy above the lowest sample  /  $\varepsilon$", size=10)
-    bar.ax.tick_params(labelsize=9, length=3)
-    bar.outline.set_visible(False)
+        def label(left, bottom, text, size, **kwargs):
+            fig.text(left / w, bottom / h, text, fontsize=size, **kwargs)
 
-    order = np.argsort(energy, kind="stable")
-    rank = np.argsort(order) + 1
-    strip = panel(right, 3.93, 2.55, 1.75)
-    strip.spines[["top", "right", "left"]].set_visible(False)
-    strip.yaxis.set_major_locator(MaxNLocator(4))
-    strip.xaxis.set_major_locator(MaxNLocator(4, integer=True))
-    strip.grid(axis="y", color="#cdd6d6", lw=0.8)
-    strip.plot(rank[order], z[order], color=muted, lw=1, zorder=2)
-    strip.scatter(rank, z, c=z, **dots)
-    strip.margins(x=0.1, y=0.14)
-    strip.tick_params(labelsize=9)
-    strip.set_xlabel("Rank by energy", fontsize=10)
-    label(right, 5.94, r"Sampled energy  /  $\varepsilon$", 13, weight="bold")
-    markers = [(gm, "*", "#ffae24", "Lowest sample")]
-    if ico is not None and ico != gm:
-        markers.append((ico, "D", "#ef6374", "Icosahedral basin"))
-    for j, (index, marker, colour, name) in enumerate(markers):
-        for plot, loc in [(ax, xy[index]), (strip, (rank[index], z[index]))]:
-            size = 210 if marker == "*" else 92
-            plot.scatter(*loc, s=size if plot is ax else size * 0.30, marker=marker,
-                         edgecolor=ink, lw=1, facecolor=colour, zorder=6)
-        height = 3.0 - j * 0.76
-        fig.add_artist(Line2D([right / w], [height / h], transform=fig.transFigure,
-                              ls="none", marker=marker, ms=13 if marker == "*" else 8,
-                              mec=ink, mfc=colour))
-        label(right + 0.2, height - 0.05, name, 12, weight="bold")
-        label(right + 0.2, height - 0.32, rf"E = {energy[index]:.5f} $\varepsilon$", 11, color=muted)
-    if keys:
-        label(right, 1.28, "Relative variance", 12, weight="bold")
-        fig.legend(handles=keys, loc="upper left", bbox_to_anchor=(right / w, 1.16 / h),
-                   fontsize=10, frameon=False, handlelength=1.7, ncol=len(keys),
-                   columnspacing=0.85, borderaxespad=0, borderpad=0)
-        label(right, 0.54, f"Kernel length  {scale:.3g}", 10, color=muted)
-    elif uncertainty is None:
-        label(right, 1.1, f"Nearest sites   ≤ {min(6, len(z))}", 11, color=muted)
+        model = "Gaussian process" if method == "gp" else "Inverse distance weighting"
+        label(0.73, 7.24, "LANDFOLD     /     QUENCHED ENERGY", 10, weight="bold", color=teal)
+        label(0.70, 6.72, title, 23, weight="bold")
+        label(0.73, 6.39, f"{model}   ·   {len(energy):,} structures", 12, color=muted)
+        ax = panel(0.77, 1.47, map_width, 4.65)
+        heat = ax.pcolormesh(x, y, field, shading="auto", rasterized=True, cmap=cmap, norm=norm)
+        ax.set(xlim=(x[0], x[-1]), ylim=(y[0], y[-1]), xlabel="Coordinate 1", ylabel="Coordinate 2")
+        ax.set_aspect("equal")
+        ax.xaxis.set_major_locator(MaxNLocator(5))
+        ax.yaxis.set_major_locator(MaxNLocator(5))
+        ax.tick_params(labelsize=9)
+        keys = []
+        if uncertainty is not None:
+            variance = uncertainty.reshape(field.shape)
+            for level, style in [(0.05, ":"), (0.50, "--"), (0.95, "-")]:
+                if variance.min() < level < variance.max():
+                    ax.contour(x, y, variance, levels=[level], colors=[ink], linewidths=1.6,
+                               linestyles=style, alpha=0.76)
+                    ax.contour(x, y, variance, levels=[level], colors=[outline], linewidths=0.8,
+                               linestyles=style)
+                    keys.append(Line2D([], [], color=ink, ls=style, lw=1.6, label=f"{level:.0%}"))
+        dots = dict(cmap=cmap, norm=norm, s=30 if len(z) < 150 else 9,
+                    linewidths=0.8, edgecolors=outline, zorder=4)
+        ax.scatter(*xy.T, c=z, **dots)
+        bar = fig.colorbar(heat, cax=panel(0.77, 0.69, map_width, 0.13), orientation="horizontal")
+        bar.set_label(r"Energy above the lowest sample  /  $\varepsilon$", size=10)
+        bar.ax.tick_params(labelsize=9, length=3)
+        bar.outline.set_visible(False)
+
+        order = np.argsort(energy, kind="stable")
+        rank = np.argsort(order) + 1
+        strip = panel(right, 3.93, 2.55, 1.75)
+        strip.spines[["top", "right", "left"]].set_visible(False)
+        strip.yaxis.set_major_locator(MaxNLocator(4))
+        strip.xaxis.set_major_locator(MaxNLocator(4, integer=True))
+        strip.grid(axis="y", color=grid_colour, lw=0.8)
+        strip.plot(rank[order], z[order], color=muted, lw=1, zorder=2)
+        strip.scatter(rank, z, c=z, **dots)
+        strip.margins(x=0.1, y=0.14)
+        strip.tick_params(labelsize=9)
+        strip.set_xlabel("Rank by energy", fontsize=10)
+        label(right, 5.94, r"Sampled energy  /  $\varepsilon$", 13, weight="bold")
+        markers = [(gm, "*", "#ffae24", "Lowest sample")]
+        if ico is not None and ico != gm:
+            markers.append((ico, "D", "#ef6374", "Icosahedral basin"))
+        for j, (index, marker, colour, name) in enumerate(markers):
+            for plot, loc in [(ax, xy[index]), (strip, (rank[index], z[index]))]:
+                size = 210 if marker == "*" else 92
+                plot.scatter(*loc, s=size if plot is ax else size * 0.30, marker=marker,
+                             edgecolor=ink, lw=1, facecolor=colour, zorder=6)
+            height = 3.0 - j * 0.76
+            fig.add_artist(Line2D([right / w], [height / h], transform=fig.transFigure,
+                                  ls="none", marker=marker, ms=13 if marker == "*" else 8,
+                                  mec=ink, mfc=colour))
+            label(right + 0.2, height - 0.05, name, 12, weight="bold")
+            label(right + 0.2, height - 0.32, rf"E = {energy[index]:.5f} $\varepsilon$", 11, color=muted)
+        if keys:
+            label(right, 1.28, "Relative variance", 12, weight="bold")
+            fig.legend(handles=keys, loc="upper left", bbox_to_anchor=(right / w, 1.16 / h),
+                       fontsize=10, frameon=False, handlelength=1.7, ncol=len(keys),
+                       columnspacing=0.85, borderaxespad=0, borderpad=0)
+            label(right, 0.54, f"Kernel length  {scale:.3g}", 10, color=muted)
+        elif uncertainty is None:
+            label(right, 1.1, f"Nearest sites   ≤ {min(6, len(z))}", 11, color=muted)
+        return fig
+
     path.parent.mkdir(exist_ok=True, parents=True)
-    fig.savefig(path, dpi=210)
-    if path.suffix.lower() == ".png":
-        fig.savefig(path.with_suffix(".pdf"), dpi=240)
-        fig.savefig(path.with_name(path.stem + "-web.png"), dpi=105)
-    plt.close(fig)
+    web = path.suffix.lower() == ".png"
+    for dark in (False, True) if web else (False,):
+        with plt.rc_context():
+            fig = draw(dark)
+            try:
+                if not dark:
+                    fig.savefig(path, dpi=210)
+                    if web:
+                        fig.savefig(path.with_suffix(".pdf"), dpi=240)
+                if web:
+                    suffix = "-dark" if dark else ""
+                    fig.savefig(path.with_name(f"{path.stem}-web{suffix}.png"), dpi=105)
+            finally:
+                plt.close(fig)
     print(f"{method}   {path.name}   {field.size} finite cells   minimum {energy[gm]:.8f}")
 
 
