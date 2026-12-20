@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import NamedTuple
 
 import matplotlib
 
@@ -21,14 +22,21 @@ from matplotlib.lines import Line2D
 
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "out"
-INK = "#122e3e"
-TEXT = "#3e5862"
-TEAL = "#006c70"
-RULE = "#c8d6d6"
-PAPER = "#fcfcf8"
+
+
+class Colours(NamedTuple):
+    ink: str
+    text: str
+    teal: str
+    rule: str
+    paper: str
+    grid: str
+
+
+DAY = Colours("#122e3e", "#3e5862", "#006c70", "#c8d6d6", "#fcfcf8", "#e1e9e6")
+NIGHT = Colours("#e1edf4", "#b1cad8", "#7bdacb", "#385464", "#101e2a", "#294553")
 SITES = ("lj38_fcc.xyz", "lj38_ico.xyz", "lj38.17.xyz", "lj38.19.xyz")
 LABELS = ("FCC minimum", "Icosahedral minimum", "Snapshot 17", "Snapshot 19")
-PINS = dict(boxstyle="circle,pad=0.36", facecolor=INK, edgecolor=PAPER, linewidth=1.2)
 
 
 def edges(centers):
@@ -59,20 +67,22 @@ def measurements():
     return grid, bins, count, pb, mean, refs, cv
 
 
-def rule(fig, x0, x1, y):
-    fig.add_artist(Line2D([x0, x1], [y, y], transform=fig.transFigure, color=RULE, lw=0.8))
+def rule(fig, colours, x0, x1, y):
+    fig.add_artist(Line2D([x0, x1], [y, y], transform=fig.transFigure, color=colours.rule, lw=0.8))
 
 
-def pin(surface, x, y, letter):
-    surface.text(x, y, letter, ha="center", va="center", color="white",
-                 weight="bold", fontsize=10, bbox=PINS)
+def pin(surface, x, y, letter, colours):
+    pins = dict(boxstyle="circle,pad=0.36", facecolor=colours.ink,
+                edgecolor=colours.paper, linewidth=1.2)
+    surface.text(x, y, letter, ha="center", va="center", color=colours.paper,
+                 weight="bold", fontsize=10, bbox=pins)
 
 
-def structure(fig, i, fingerprint):
+def structure(fig, i, fingerprint, colours):
     """Draw all structures at one physical scale and use shared ordinate limits."""
     left = 0.529 + (i % 2) * 0.232
     top = 0.804 - (i // 2) * 0.334
-    pin(fig, left + 0.010, top, "1234"[i])
+    pin(fig, left + 0.010, top, "1234"[i], colours)
     fig.text(left + 0.029, top, LABELS[i], va="center", weight="bold", fontsize=13)
     xyz = np.loadtxt(ROOT / SITES[i], skiprows=2, usecols=(1, 2, 3))
     if xyz.shape != (38, 3):
@@ -81,21 +91,21 @@ def structure(fig, i, fingerprint):
     ax.set_axis_off()
     ax.imshow(render_spheres(xyz, width=5.8, size=520, radii=0.535, colors="#63b9c3"))
     bars = fig.add_axes([left + 0.117, top - 0.202, 0.086, 0.151])
-    bars.set_facecolor(PAPER)
-    bars.bar(np.arange(4, 14), fingerprint, color=TEAL, width=0.74, zorder=2)
+    bars.set_facecolor(colours.paper)
+    bars.bar(np.arange(4, 14), fingerprint, color=colours.teal, width=0.74, zorder=2)
     bars.set(xticks=[4, 7, 10, 13], yticks=[0, 12, 24], ylim=(0, 25), xlim=(3.4, 13.6))
     bars.tick_params(labelsize=9, length=0, pad=4)
-    bars.grid(axis="y", color=RULE, lw=0.7)
+    bars.grid(axis="y", color=colours.rule, lw=0.7)
     bars.spines[:].set_visible(False)
     bars.set_xlabel("Coordination", fontsize=9, labelpad=5)
     peak = np.argmax(fingerprint)
     fig.text(left + 0.010, top - 0.274,
              f"Peak at {peak + 4} neighbours   /   {fingerprint[peak]:.1f} weighted sites",
-             color=TEXT, fontsize=10)
+             color=colours.text, fontsize=10)
 
 
-def draw(committor=False):
-    grid, (ey, ex), count, pb, mean, refs, cv = measurements()
+def _draw(data, committor, colours):
+    grid, (ey, ex), count, pb, mean, refs, cv = data
     if committor:
         title = "Which basin does the cluster reach?"
         question = "Probability of reaching B first"
@@ -113,15 +123,15 @@ def draw(committor=False):
         scale = r"$-kT\,\ln(\rho/\rho_{\max})$  /  $\epsilon$"
         detail = f"{np.count_nonzero(count):,} occupied cells   /   kT = {grid.kt:g} ε"
 
-    fig = plt.figure(figsize=(15, 9.2), facecolor=PAPER)
-    fig.text(0.048, 0.948, "LENNARD–JONES 38     /     TRANSITION-STATE ENSEMBLE", color=TEAL,
+    fig = plt.figure(figsize=(15, 9.2), facecolor=colours.paper)
+    fig.text(0.048, 0.948, "LENNARD–JONES 38     /     TRANSITION-STATE ENSEMBLE", color=colours.teal,
              weight="bold", fontsize=11)
     fig.text(0.958, 0.948, f"SKETCH-MAP     /     {len(pb):,} FRAMES", ha="right",
-             color=TEAL, weight="bold", fontsize=11)
+             color=colours.teal, weight="bold", fontsize=11)
     fig.text(0.046, 0.878, title, size=29, family="DejaVu Serif")
-    rule(fig, 0.048, 0.958, 0.848)
+    rule(fig, colours, 0.048, 0.958, 0.848)
     fig.text(0.048, 0.804, question, va="center", weight="bold", fontsize=14)
-    ax = fig.add_axes([0.048, 0.187, 0.433, 0.596], facecolor=PAPER)
+    ax = fig.add_axes([0.048, 0.187, 0.433, 0.596], facecolor=colours.paper)
     cmap = LinearSegmentedColormap.from_list("sample", palette)
     mesh = ax.pcolormesh(ex, ey, np.ma.masked_invalid(values), cmap=cmap,
                          vmin=0.0, vmax=high, rasterized=True, zorder=2)
@@ -129,11 +139,11 @@ def draw(committor=False):
     ax.set_aspect("equal", adjustable="box")
     ax.set(xlim=(-14.2, 14.2), ylim=(-12, 12), xticks=np.arange(-10, 11, 5),
            yticks=np.arange(-10, 11, 5), xlabel="Sketch-map 1", ylabel="Sketch-map 2")
-    ax.grid(color="#e1e9e6", lw=0.75)
+    ax.grid(color=colours.grid, lw=0.75)
     ax.spines[:].set_visible(False)
     ax.tick_params(length=0, pad=4, labelsize=10)
     for letter, (x, y) in zip("1234", refs, strict=True):
-        pin(ax, x, y, letter)
+        pin(ax, x, y, letter, colours)
 
     cax = fig.add_axes([0.062, 0.092, 0.219, 0.016])
     cb = fig.colorbar(mesh, cax=cax, orientation="horizontal", ticks=ticks)
@@ -141,32 +151,43 @@ def draw(committor=False):
     cb.ax.tick_params(length=0, labelsize=9, pad=4)
     fig.text(0.298, 0.094, scale, size=12, weight="bold")
     for i, fp in enumerate(cv):
-        structure(fig, i, fp)
-    rule(fig, 0.529, 0.958, 0.502)
-    rule(fig, 0.529, 0.958, 0.155)
+        structure(fig, i, fp, colours)
+    rule(fig, colours, 0.529, 0.958, 0.502)
+    rule(fig, colours, 0.529, 0.958, 0.155)
     fig.text(0.529, 0.113, detail, size=12, weight="bold")
     fig.text(0.529, 0.077, "Blank cells have no observations. Numbers mark independent projections.",
-             size=10, color=TEXT)
+             size=10, color=colours.text)
     fig.text(0.048, 0.022,
              "Data adapted from Michele Ceriotti  ·  Statistical methods in atomistic computer simulations, exercise 5  ·  CC BY-SA 4.0",
-             color=TEXT, size=9)
+             color=colours.text, size=9)
     name = "lj38_committor" if committor else "lj38_fes"
     try:
-        for ext in ("svg", "pdf", "png"):
-            fig.savefig(OUT / f"{name}.{ext}", dpi=200)
-        fig.savefig(OUT / f"{name}-web.png", dpi=105)
+        if colours == DAY:
+            for ext in ("svg", "pdf", "png"):
+                fig.savefig(OUT / f"{name}.{ext}", dpi=200)
+        suffix = "-dark" if colours == NIGHT else ""
+        fig.savefig(OUT / f"{name}-web{suffix}.png", dpi=105)
     finally:
         plt.close(fig)
-    print(f"{name}: {len(pb)} observations, {np.count_nonzero(count)} occupied cells")
+
+
+def draw(committor=False):
+    """Share bin counts, cell means and limits between the two web figures."""
+    data = measurements()
+    for colours in (DAY, NIGHT):
+        with plt.rc_context({
+            "font.family": "DejaVu Sans", "text.color": colours.ink,
+            "axes.labelcolor": colours.text, "axes.facecolor": colours.paper,
+            "xtick.color": colours.text, "ytick.color": colours.text,
+            "axes.labelsize": 11, "axes.labelpad": 6,
+            "pdf.fonttype": 42, "svg.fonttype": "none",
+        }):
+            _draw(data, committor, colours)
+    print(f"{len(data[3])} observations, {np.count_nonzero(data[2])} occupied cells")
 
 
 def main(committor=False):
-    with plt.rc_context({
-        "font.family": "DejaVu Sans", "text.color": INK, "axes.labelcolor": TEXT,
-        "xtick.color": TEXT, "ytick.color": TEXT, "axes.labelsize": 11,
-        "axes.labelpad": 6, "pdf.fonttype": 42, "svg.fonttype": "none",
-    }):
-        draw(committor)
+    draw(committor)
 
 
 if __name__ == "__main__":
