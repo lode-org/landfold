@@ -99,7 +99,8 @@ def compare(xy, pb, field, pick, *, colours=DAY):
     axes[1].set_title(f"Gaussian process  /  {len(pick)} training frames",
                       loc="left", weight="bold", pad=13, size=14)
     axes[0].scatter(*xy.T, c=pb, s=10, cmap=COLOURS, vmin=0, vmax=1,
-                    linewidths=0.15, edgecolors=paper)
+                    linewidths=0.26 if colours == NIGHT else 0.15,
+                    edgecolors="#aecbd5" if colours == NIGHT else paper)
     mesh = axes[1].pcolormesh(field.x, field.y, probability, shading="nearest",
                               cmap=COLOURS, vmin=0, vmax=1, rasterized=True)
     axes[1].scatter(*xy[pick].T, s=3, color=ink, edgecolors=paper, linewidths=0.35, zorder=3)
