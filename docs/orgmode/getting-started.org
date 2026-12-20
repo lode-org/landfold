@@ -109,7 +109,7 @@ four reference structures.
    :alt: Relative occupancy cost on the projected LJ38 coordinates, with four reference structures and their coordination fingerprints.
    :target: https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/8b9739e6946cd01ffa137db6d5064d98d557aee0/landfold/lj38_fes.pdf
 
-   The colour records sampling density. White cells contain no samples.
+   Cells with more observations have a lower cost. We leave empty cells blank.
 
 #+end_export
 
