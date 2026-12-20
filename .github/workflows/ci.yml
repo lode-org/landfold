@@ -102,6 +102,7 @@ jobs:
         run: |
           uv run --script scripts/test_lj38_fields.py
           uv run --script scripts/test_descriptor_maps.py
+          uv run --script scripts/test_occupancy_previews.py
       - name: Build and install Python wheel
         run: |
           python -m maturin build --locked --release --out dist
