@@ -85,10 +85,22 @@ def load_family_table(path: Path):
 
 
 def boltz_w(energy: np.ndarray, wells: np.ndarray | None = None, t: float = TSTAR) -> np.ndarray:
-    w = np.exp(-(energy - GM_E) / t)
-    if wells is not None:
-        w = w * wells
-    return w
+    """Give the lowest populated energy unit weight before counting wells."""
+    energy = np.asarray(energy, dtype=float)
+    if energy.ndim != 1 or not energy.size or not np.isfinite(energy).all():
+        raise ValueError("Supply one finite energy per row")
+    if not np.isfinite(t) or t <= 0:
+        raise ValueError("The reduced temperature must be positive and finite")
+    counts = np.ones_like(energy) if wells is None else np.asarray(wells, dtype=float)
+    if counts.shape != energy.shape or not np.isfinite(counts).all():
+        raise ValueError("Supply one finite well count per energy")
+    populated = counts > 0
+    if np.any(counts < 0) or not np.any(populated):
+        raise ValueError("Nonnegative counts must include at least one occupied well")
+    delta = energy[populated] - energy[populated].min()
+    weights = np.zeros_like(energy)
+    weights[populated] = np.exp(-delta / t) * counts[populated]
+    return weights
 
 
 def kde_fes(xy, weights, cf, ngrid=160, sigma=4.0):
