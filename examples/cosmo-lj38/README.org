@@ -88,6 +88,11 @@ They use the same bins and the same four reference positions. The
 first colours the bins by relative occupancy cost. The second uses
 the mean measured committor in each occupied bin.
 
+For a screen, choose =out/lj38_fes-web.png= on a light background or
+=out/lj38_fes-web-dark.png= on a dark one. The numbered structures
+stay in place and each blank cell still denotes zero observations.
+The two =lj38_committor= previews follow the same convention.
+
 Each landmark carries a weight in its last column.
 Both =embed -w= and =project -w= read that column.
 The sample itself has ten coordinates per row.
@@ -116,6 +121,11 @@ The script clips only the training probabilities to [0.001, 0.999]
 to keep their log odds finite. The plotted probability is the logistic
 transform of the predicted log odds. The dashed contours show relative
 variance in log odds on this grid.
+
+For the two web previews, =lj38_committor_chemgp-web.png= and
+=lj38_committor_chemgp-web-dark.png=, the script evaluates the same
+fitted model on the same grid. The colour bar runs from zero to one
+in both.
 
 The =.npz= archive stores the measurements, zero-based indices of
 the fitted frames, the log odds and the predictions on the full grid.

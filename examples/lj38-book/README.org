@@ -64,6 +64,38 @@ distance weighting supplies no predictive variance. Counting the 64
 quenches gives no equilibrium weights, so use a sampled trajectory for
 the [[https://landfold.rgoswami.me/getting-started][free energy and committor maps]].
 
+For a dark page use =pair_energy_gp-web-dark.png=. The preview for
+a light page is =pair_energy_gp-web.png=. Both show the same 64 energies,
+ordered from lowest to highest at the right. The colours and the
+variance contours on the left refer to one fit. The print version is
+=pair_energy_gp.pdf=. The same naming convention applies to inverse
+distance weighting and to the other descriptors.
+
+* Read the fingerprints alongside the energies
+
+The [[file:../../scripts/occ_book_soap.py][fingerprint script]] can write the features without choosing a map.
+For the 38 atoms in each row of =book.min=, this example averages
+16 radial bins and 8 angular bins over the atoms. The output table
+has 24 columns. Row /i/ in the separate energy file refers to row /i/
+of the table.
+
+#+begin_src bash
+uv run --script scripts/occ_book_soap.py --min "$MIN" --n-atoms 38 \
+    --kind mean --n-r 16 --n-a 8 --fp-chunks 2 \
+    --hist "$OUT/mean.hist" --energy-out "$OUT/mean.energy"
+head -1 "$OUT/mean.hist"
+#+end_src
+
+#+begin_example
+# SOAP mean n_r=16 n_a=8 rows=64 D=24
+#+end_example
+
+Use =meanstd= for the mean and standard deviation of each bin, or
+=sorted= to keep one block per atom in descending coordination order.
+The workers split the supplied structures into contiguous blocks
+and return them in input order. Keep the two output paths distinct
+from each other and from the input.
+
 * Bring your own minima
 
 Set =MIN= to a whitespace-separated table with the energy and 3N
@@ -119,3 +151,22 @@ Check =engine= in =scores.json= for the method used. The score and
 =soap_chi.xy= always refer to the embedding. Setting =SOAP_CHI_SEAT= to
 one requests a separate illustration with the icosahedral marker moved
 to a nearby minimum when the grid contains a suitable well.
+
+* Compare local order and statistical weight
+
+The following scripts use the full LJ38 collection. Set =LJ38_BOOK=
+to the directory holding the collection and the projections. The
+row indices in these scripts refer to that collection.
+
+- [[file:../../scripts/occ_book_dpair.py][Sorted pair distances]] gives 703 distances per row of =lj38_0013.min=.
+  The [[file:../../scripts/occ_book_lfstruc.py][landmark comparison]] writes the distances among the landmarks
+  to =D_lm.dist= and the distances to the query structures to =Q.dist=.
+  Its [[file:../../scripts/occ_book_lfstruc_terra.sh][driver]] reads those matrices from =WORK= and runs the executable
+  selected by =LANDFOLD=.
+- [[file:../../scripts/occ_book_q6_knn.py][Bond order]] uses the twelve nearest neighbours of each atom in
+  =lj38_0013.min=. The two columns of the map give the order
+  parameters for angular degrees four and six.
+- [[file:../../scripts/occ_book_boltz_fes.py][Boltzmann weighting]] compares the populations from =lj38_decaf_e.hist=
+  at a reduced temperature of 0.18. Each family contributes its
+  well count times its Boltzmann factor. The [[file:../../scripts/occ_book_imq_landscape.py][energy comparison]] uses the well counts directly for occupancy and an
+  inverse multiquadric fit for energy.
