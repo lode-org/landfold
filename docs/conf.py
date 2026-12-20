@@ -138,13 +138,16 @@ def _register_previews(app, env):
         return
     pin = Path(__file__).with_name("figures.pin")
     rows = pin.read_text(encoding="utf-8").splitlines()[1:]
-    pinned = {"_figures/" + row.split()[1] for row in rows if row.strip()}
+    # The temporary Sphinx source links _figures to the verified download cache.
+    root = Path(app.srcdir)
+    figures = (root / "_figures").resolve()
+    pinned = {figures / row.split()[1] for row in rows if row.strip()}
     for source, (_, name) in env.images.items():
-        if source not in pinned or not source.endswith("-web.png"):
+        if not source.endswith("-web.png") or (root / source).resolve() not in pinned:
             continue
         for scheme in ("light", "dark"):
             variant = f"{source.removesuffix('.png')}-{scheme}.png"
-            if variant in pinned:
+            if (root / variant).resolve() in pinned:
                 stem = name.removesuffix(".png")
                 app.builder.images[variant] = f"{stem}-{scheme}.png"
 
