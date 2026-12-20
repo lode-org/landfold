@@ -143,8 +143,15 @@ Which features of the map are supported by measurements? Compare
 example directory, run
 
 #+begin_src sh
-uv run --script ../../scripts/oos_chemgp.py --out out
+uv run --script ../../scripts/oos_chemgp.py --out out --previews
 #+end_src
+
+With =--previews= the script also draws the measured grid and an
+interpolation by inverse distance weighting. Compare =out/grid.png=
+with =out/density.png=. In the gaps between observations only the
+second plot has a value. For a dark background use =out/grid-dark.png=,
+=out/density-dark.png= and =out/lj38_oos_chemgp-dark.png=. Both
+views of each map show the same values on the same scale.
 
 Open =out/lj38_oos_chemgp.png=. The dots locate the observations.
 The prediction extends over the whole plane. The dashed contours mark

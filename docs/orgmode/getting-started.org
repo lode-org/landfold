@@ -239,6 +239,14 @@ the equilibrium free energy or a transition rate.
 
 #+end_export
 
+Add =--previews= to the second command to compare three views of the
+same sample. In =grid.png= the blank cells have no observations.
+=density.png= fills the gaps by inverse distance weighting. In
+=lj38_oos_chemgp.png= the dashed lines show how the uncertainty of
+the Gaussian process varies across the plane. For a dark page use
+=grid-dark.png=, =density-dark.png= or =lj38_oos_chemgp-dark.png=.
+Each pair has the same colour scale.
+
 Download the [[https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/c4acdfb16f0addd5640761d37f1fe982be231be0/landfold/lj38_oos_chemgp.pdf][occupancy fit]] and [[https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/c4acdfb16f0addd5640761d37f1fe982be231be0/landfold/lj38_oos_chemgp.npz][its numerical archive]]. The archive
 includes all four positions from =allrefs.proj=. Both comparisons
 adapt [[https://github.com/lab-cosmo/sampling-tutorial/tree/bf9b1018215102021847ffb374706defbbe0c16e/ex5][M. Ceriotti's exercise 5 data]] under [[https://creativecommons.org/licenses/by-sa/4.0/][CC BY-SA 4.0]].
