@@ -26,7 +26,10 @@
   The reference labels in the comparisons use the same ten smooth
   coordination counts as the sample. The basin coordinate comes from
   chemparseplot.
-- Plot the full fit to LJ38 occupancy costs with its uncertainty contour.
+- Use chemparseplot 1.18.3 or later in the two occupancy comparisons.
+  A rounded CSV grid and the native array select the same 300 cells.
+  The axes include both projected minima without adding them to the fit.
+- Plot the full fit to LJ38 occupancy costs with its uncertainty contours.
   Save predictions, relative variance and all four projected structures
   alongside the [map](examples/cosmo-lj38/README.org#fit-the-occupancy-cost).
 - Compare 3,451 measured committors with an inverse multiquadric

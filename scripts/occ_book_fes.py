@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["numpy>=1.26", "rgsafemath>=0.9", "matplotlib>=3.8", "chemparseplot[plot,neb,compute]>=1.18.2,<2", "rgpycrumbs>=1.18.2,<2", "jax"]
+# dependencies = ["numpy>=1.26", "rgsafemath>=0.9", "matplotlib>=3.8", "chemparseplot[plot,neb,compute]>=1.18.3,<2", "rgpycrumbs>=1.18.2,<2", "jax"]
 # ///
 """Elja-book FES/PES through chemparseplot (grad_imq), not a homemade interpolant.
 

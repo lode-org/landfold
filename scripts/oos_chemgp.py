@@ -2,7 +2,7 @@
 # /// script
 # requires-python = ">=3.11"
 # dependencies = [
-#   "chemparseplot[neb,plot]>=1.18.2,<2",
+#   "chemparseplot[neb,plot]>=1.18.3,<2",
 #   "rgpycrumbs>=1.18.2,<2",
 #   "numpy>=1.26",
 #   "scipy>=1.11",
