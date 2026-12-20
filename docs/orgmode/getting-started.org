@@ -95,7 +95,7 @@ above the column names. The first four lines of =out/fes.csv= read
 # landfold-schema: landfold.fes.v1
 # landfold-kt: 0.168
 # x y F rho
--11.40177400 -7.27671041 nan 0.00000000e0
+-11.40177393 -7.27671043 nan 0.00000000e0
 #+end_example
 
 Here =--nx 80 --ny 80= gives 6,400 cells. Count the distinct values in
