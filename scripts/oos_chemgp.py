@@ -2,8 +2,8 @@
 # /// script
 # requires-python = ">=3.11"
 # dependencies = [
-#   "chemparseplot[neb,plot]>=1.18.3,<2",
-#   "rgpycrumbs>=1.18.2,<2",
+#   "chemparseplot[neb,plot]>=1.19.0,<2",
+#   "rgpycrumbs>=1.19.0,<2",
 #   "numpy>=1.26",
 #   "scipy>=1.11",
 #   "jax",
@@ -28,9 +28,59 @@ EX = ROOT / "examples" / "cosmo-lj38"
 OUT = ROOT / "docs" / "ceriotti-figs"
 
 
+def _save_dark(fig, path, **options):
+    """Draw the same artists and colour scale on a dark page."""
+    from matplotlib.patches import StepPatch
+
+    from chemparseplot.plot.theme import RUHI_DARK_THEME, apply_axis_theme
+
+    theme = RUHI_DARK_THEME
+    for label in fig.texts:
+        label.set_color(theme.textcolor)
+    for axis in fig.axes:
+        apply_axis_theme(axis, theme)
+        if title := axis.get_title(loc="left"):
+            axis.set_title(title, loc="left", pad=10, color=theme.textcolor)
+        for line in (*axis.get_xgridlines(), *axis.get_ygridlines()):
+            line.set_color(theme.gridcolor)
+        for patch in axis.patches:
+            if isinstance(patch, StepPatch):
+                patch.set_color("#60d4c6")
+        for label in axis.texts:
+            label.set_color(theme.textcolor)
+            if box := label.get_bbox_patch():
+                box.set_facecolor(theme.facecolor)
+    fig.savefig(path, facecolor=theme.facecolor, **options)
+
+
+def _save_cells(fes, out):
+    """Compare the measured grid with an inverse-distance interpolation."""
+    import matplotlib.pyplot as plt
+
+    from chemparseplot.plot.fes import plot_fes_grid
+    from chemparseplot.plot.landfold import plot_fes
+
+    grid = plot_fes_grid(fes, title="LJ38   /   Transition-state sample")
+    grid.savefig(out / "grid.png", dpi=240)
+    _save_dark(grid, out / "grid-dark.png", dpi=240)
+    plt.close(grid)
+
+    density = plot_fes(
+        fes, method="idw", clabel="Occupancy cost (reduced units)", show_pts=True
+    )
+    density.savefig(out / "density.png", dpi=170, bbox_inches="tight")
+    _save_dark(density, out / "density-dark.png", dpi=170, bbox_inches="tight")
+    plt.close(density)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=OUT, help="directory for the fitted map")
+    parser.add_argument(
+        "--previews",
+        action="store_true",
+        help="draw the measured grid, interpolation and fitted map for light and dark pages",
+    )
     args = parser.parse_args()
     csv = EX / "out" / "fes.csv"
     proj = EX / "out" / "allrefs.proj"
@@ -70,6 +120,9 @@ def main() -> None:
     stem = args.out / "lj38_oos_chemgp"
     for extension in (".png", ".pdf"):
         fig.savefig(stem.with_suffix(extension), dpi=220, facecolor="white")
+    if args.previews:
+        _save_dark(fig, args.out / "lj38_oos_chemgp-dark.png", dpi=220)
+        _save_cells(fes, args.out)
     np.savez_compressed(stem.with_suffix(".npz"), **arrays, references=refs)
     print(f"{len(field.residuals)} observations, {field.values.size} predictions in {args.out}")
 
