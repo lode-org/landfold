@@ -27,6 +27,7 @@ class Document(HTMLParser):
         self.ids = set()
         self.names = set()
         self.links = set()
+        self.previews = set()
         self.issues = []
         self.depth = 0
         self.feed(path.read_text(encoding="utf-8"))
@@ -42,6 +43,16 @@ class Document(HTMLParser):
             self.ids.add(key)
         if tag == "a" and values.get("name"):
             self.names.add(values["name"])
+        if tag == "source" and "data-scheme" in values:
+            scheme = values["data-scheme"]
+            preview = values.get("srcset") or ""
+            if scheme not in {"light", "dark"} or not preview.endswith(f"-{scheme}.png"):
+                self.issues.append(f"line {self.getpos()[0]}: invalid srcset {preview!r}")
+            else:
+                self.links.add(preview)
+                self.previews.add(Path(preview).name)
+            if values.get("media") != f"(prefers-color-scheme: {scheme})":
+                self.issues.append(f"line {self.getpos()[0]}: wrong preview media query")
         for attr in ("href", "src", "poster"):
             if values.get(attr):
                 self.links.add(values[attr])
@@ -92,6 +103,12 @@ def check_links(root):
                 and fragment not in documents[target].names
             ):
                 errors.add(f"{name}: missing anchor for {href}")
+    pin = Path(__file__).with_name("figures.pin")
+    previews = set().union(*(doc.previews for doc in documents.values()))
+    for row in pin.read_text(encoding="utf-8").splitlines()[1:]:
+        name = Path(row.split()[1]).name
+        if name.endswith(("-web-dark.png", "-web-light.png")) and name not in previews:
+            errors.add(f"Missing preview {name} in the manual")
     if errors:
         raise SystemExit("\n".join(sorted(errors)))
     sys.stdout.write(
