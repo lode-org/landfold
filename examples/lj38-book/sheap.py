@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["matplotlib>=3.8", "numpy>=1.26", "scipy>=1.11"]
+# dependencies = ["matplotlib>=3.8", "numpy>=1.26", "scipy>=1.11", "rgsafemath>=0.9"]
 # ///
 """Draw measured energies on a SHEAP-inspired, energy-guided layout."""
 

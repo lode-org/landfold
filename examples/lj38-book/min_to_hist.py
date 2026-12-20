@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["numpy>=1.26", "scipy>=1.11", "matplotlib>=3.8"]
+# dependencies = ["numpy>=1.26", "scipy>=1.11", "matplotlib>=3.8", "rgsafemath>=0.9"]
 # ///
 """Write radial and angular histograms or sorted pair distances for a minima book.
 
