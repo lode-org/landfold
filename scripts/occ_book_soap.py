@@ -21,8 +21,8 @@ from __future__ import annotations
 
 import argparse
 import json
-import subprocess
-import sys
+from concurrent.futures import ProcessPoolExecutor
+from functools import partial
 from pathlib import Path
 
 import matplotlib
@@ -165,63 +165,39 @@ def chunk_path(n_r: int, n_a: int, i: int) -> Path:
 
 def run_fp_chunk(chunk: int, chunks: int, n_r: int, n_a: int) -> Path:
     DEST.mkdir(parents=True, exist_ok=True)
-    energy, frames = load_min(MINFILE, N_ATOMS)
+    dest = chunk_path(n_r, n_a, chunk)
+    if dest.resolve() == MINFILE.resolve():
+        raise SystemExit("The chunk output would overwrite the input")
+    _, frames = load_min(MINFILE, N_ATOMS)
     n = frames.shape[0]
     lo = n * chunk // chunks
     hi = n * (chunk + 1) // chunks
     print(f"chunk {chunk}/{chunks} frames {lo}:{hi}", flush=True)
     mean, std, sort = _family_chunk(frames[lo:hi], n_r, n_a)
-    dest = chunk_path(n_r, n_a, chunk)
     np.savez_compressed(dest, mean=mean, meanstd=std, sorted=sort, lo=lo, hi=hi)
     print("wrote", dest, mean.shape, flush=True)
     return dest
 
 
+def _fingerprint_blocks(frames, function, workers):
+    """Give each worker a disjoint slice of the supplied structures in row order."""
+    if workers < 1 or not len(frames):
+        raise ValueError("Supply structures and a positive worker count")
+    count = min(workers, len(frames))
+    if count == 1:
+        return [function(frames)]
+    with ProcessPoolExecutor(max_workers=count) as pool:
+        return list(pool.map(function, np.array_split(frames, count)))
+
+
 def build_family(frames: np.ndarray, n_r: int, n_a: int, workers: int = 10) -> dict[str, np.ndarray]:
-    """Spawn this script as workers so the angle loop is multi-process."""
-    n = frames.shape[0]
-    workers = max(1, min(workers, n))
-    script = Path(__file__).resolve()
-    procs = []
-    for i in range(workers):
-        cmd = [
-            sys.executable,
-            str(script),
-            "--fp-chunk",
-            str(i),
-            "--fp-chunks",
-            str(workers),
-            "--n-r",
-            str(n_r),
-            "--n-a",
-            str(n_a),
-            "--min",
-            str(MINFILE),
-            "--dest",
-            str(DEST),
-            "--n-atoms",
-            str(frames.shape[1]),
-        ]
-        procs.append(subprocess.Popen(cmd))
-    rc = 0
-    for p in procs:
-        rc = p.wait() or rc
-    if rc:
-        raise SystemExit(f"fingerprint worker failed rc={rc}")
-    mean_p, std_p, sort_p = [], [], []
-    for i in range(workers):
-        with np.load(chunk_path(n_r, n_a, i)) as z:
-            mean_p.append(z["mean"])
-            std_p.append(z["meanstd"])
-            sort_p.append(z["sorted"])
-    out = {
-        "mean": np.vstack(mean_p),
-        "meanstd": np.vstack(std_p),
-        "sorted": np.vstack(sort_p),
+    """Compute the three reductions from one pass through these structures."""
+    measure = partial(_family_chunk, n_r=n_r, n_a=n_a)
+    blocks = _fingerprint_blocks(frames, measure, workers)
+    return {
+        name: np.vstack(rows)
+        for name, rows in zip(("mean", "meanstd", "sorted"), zip(*blocks, strict=True), strict=True)
     }
-    if out["mean"].shape[0] != n:
-        raise SystemExit(f"fingerprint row mismatch {out['mean'].shape[0]} vs {n}")
-    return out
 
 
 def pca2(x: np.ndarray, zscore: bool = False) -> tuple[np.ndarray, np.ndarray]:
@@ -623,6 +599,8 @@ def describe_split(fp: np.ndarray) -> dict:
 def main() -> None:
     DEST.mkdir(parents=True, exist_ok=True)
     energy, frames = load_min(MINFILE, N_ATOMS)
+    if len(energy) <= max(GM_IDX, ICO_IDX):
+        raise SystemExit("The reference map requires the LJ38 book. Use --hist for other data.")
     if abs(float(energy[GM_IDX]) - GM_E) > 1e-3 or abs(float(energy[ICO_IDX]) - ICO_E) > 1e-3:
         raise SystemExit(f"index check failed E[0]={energy[GM_IDX]} E[40]={energy[ICO_IDX]}")
     rel = np.clip(energy - float(energy.min()), 0.0, None)
@@ -650,15 +628,10 @@ def main() -> None:
         fkey = (n_r, n_a)
         if fkey not in family:
             npy = {kn: DEST / f"fp_{kn}_r{n_r}a{n_a}.npy" for kn in ("mean", "meanstd", "sorted")}
-            if all(p.is_file() and p.stat().st_size > 1000 for p in npy.values()):
-                print(f"fingerprint family n_r={n_r} n_a={n_a} cache")
-                family[fkey] = {kn: np.load(p) for kn, p in npy.items()}
-            else:
-                print(f"fingerprint family n_r={n_r} n_a={n_a} ...", flush=True)
-                family[fkey] = build_family(frames, n_r, n_a)
-                for kn, mat in family[fkey].items():
-                    np.save(npy[kn], mat)
-                    np.savetxt(DEST / f"fp_{kn}_r{n_r}a{n_a}.txt", mat, fmt="%.8e")
+            family[fkey] = build_family(frames, n_r, n_a)
+            for kn, mat in family[fkey].items():
+                np.save(npy[kn], mat)
+                np.savetxt(DEST / f"fp_{kn}_r{n_r}a{n_a}.txt", mat, fmt="%.8e")
             for kn, mat in family[fkey].items():
                 print(" ", kn, mat.shape, describe_split(mat))
         fp = family[fkey][kind]
@@ -756,12 +729,9 @@ def write_hist_cli(
     energy_path: Path | None,
     workers: int,
 ) -> None:
-    DEST.mkdir(parents=True, exist_ok=True)
     energy, frames = load_min(MINFILE, N_ATOMS)
-    if workers > 1:
-        fp = build_family(frames, n_r, n_a, workers=workers)[kind]
-    else:
-        fp = build_fps(frames, kind, n_r, n_a)
+    measure = partial(build_fps, kind=kind, n_r=n_r, n_a=n_a)
+    fp = np.vstack(_fingerprint_blocks(frames, measure, workers))
     hist_path.parent.mkdir(parents=True, exist_ok=True)
     with hist_path.open("w") as fh:
         fh.write(
@@ -801,6 +771,8 @@ if __name__ == "__main__":
         ap.error("--n-atoms must be positive")
     if args.energy_out is not None and args.hist is None:
         ap.error("--energy-out requires --hist")
+    if args.fp_chunk is not None and args.hist is not None:
+        ap.error("--hist and --fp-chunk select different output formats")
     if args.hist is not None:
         outputs = [p.resolve() for p in (args.hist, args.energy_out) if p is not None]
         if len(set(outputs)) != len(outputs) or (args.min or MINFILE).resolve() in outputs:
