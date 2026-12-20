@@ -31,9 +31,8 @@ os.environ.setdefault("JAX_ENABLE_X64", "True")
 ROOT = Path(__file__).resolve().parents[1]
 EX = ROOT / "examples" / "cosmo-lj38"
 OUT = ROOT / "docs" / "ceriotti-figs"
-INK = "#122e3e"
-TEXT = "#3e5862"
-PAPER = "#fcfcf8"
+DAY = ("#122e3e", "#3e5862", "#fcfcf8", "#edf1ef")
+NIGHT = ("#e1edf4", "#b1cad8", "#101e2a", "#203443")
 COLOURS = LinearSegmentedColormap.from_list(
     "commitment", ["#17458a", "#4691bb", "#f4e9c6", "#e88547", "#ac2c23"]
 )
@@ -79,45 +78,67 @@ def fit_log_odds(xy, pb):
     return fig, field, pick
 
 
-def compare(xy, pb, field, pick):
+def compare(xy, pb, field, pick, *, colours=DAY):
     """Use identical map limits, aspect ratios and probability scales on both sides."""
+    ink, text, paper, panel = colours
     probability = expit(field.values)
-    fig = plt.figure(figsize=(12.4, 7.2), facecolor=PAPER)
+    fig = plt.figure(figsize=(12.4, 7.2), facecolor=paper)
     fig.text(0.054, 0.922, "Which basin does the cluster reach?", size=23, weight="bold")
     fig.text(0.945, 0.925, "LJ38   /   TRANSITION STATES", ha="right",
-             size=10, weight="bold", color=TEXT)
+             size=10, weight="bold", color=text)
     fig.text(0.055, 0.867, "Colour gives the probability of reaching basin B first.",
-             size=13, color=TEXT)
+             size=13, color=text)
     axes = [fig.add_axes([x, 0.237, 0.403, 0.492]) for x in (0.075, 0.563)]
     for axis in axes:
         axis.set(xlim=(field.x.min(), field.x.max()), ylim=(field.y.min(), field.y.max()),
                  aspect="equal", xlabel=r"$s_1$", ylabel=r"$s_2$")
-        axis.set_facecolor("#edf1ef")
+        axis.set_facecolor(panel)
         axis.tick_params(length=0, pad=4, labelsize=10)
         axis.spines[:].set_visible(False)
     axes[0].set_title(f"{len(pb):,} measured frames", loc="left", weight="bold", pad=13, size=14)
     axes[1].set_title(f"Gaussian process  /  {len(pick)} training frames",
                       loc="left", weight="bold", pad=13, size=14)
     axes[0].scatter(*xy.T, c=pb, s=10, cmap=COLOURS, vmin=0, vmax=1,
-                    linewidths=0.15, edgecolors=PAPER)
+                    linewidths=0.15, edgecolors=paper)
     mesh = axes[1].pcolormesh(field.x, field.y, probability, shading="nearest",
                               cmap=COLOURS, vmin=0, vmax=1, rasterized=True)
-    axes[1].scatter(*xy[pick].T, s=3, color=INK, edgecolors=PAPER, linewidths=0.35, zorder=3)
+    axes[1].scatter(*xy[pick].T, s=3, color=ink, edgecolors=paper, linewidths=0.35, zorder=3)
     contours = axes[1].contour(field.x, field.y, field.relative_variance,
-                               levels=[0.05, 0.5, 0.95], colors=INK, linestyles="dashed",
+                               levels=[0.05, 0.5, 0.95], colors=ink, linestyles="dashed",
                                linewidths=0.85)
-    contours.set_path_effects([effects.withStroke(linewidth=1.75, foreground=PAPER)])
-    for text in axes[1].clabel(contours, fmt="%g", fontsize=10, inline_spacing=4):
-        text.set_path_effects([effects.withStroke(linewidth=2.4, foreground=PAPER)])
+    contours.set_path_effects([effects.withStroke(linewidth=1.75, foreground=paper)])
+    for label in axes[1].clabel(contours, fmt="%g", fontsize=10, inline_spacing=4):
+        label.set_path_effects([effects.withStroke(linewidth=2.4, foreground=paper)])
     cax = fig.add_axes([0.077, 0.117, 0.392, 0.018])
     bar = fig.colorbar(mesh, cax=cax, orientation="horizontal", ticks=np.linspace(0, 1, 5))
     bar.outline.set_visible(False)
     bar.ax.tick_params(length=0, labelsize=10)
     fig.text(0.56, 0.133, "Dashed lines mark relative variance in the log odds.", size=11)
-    fig.text(0.56, 0.094, "Beyond the sampled region, the model extrapolates.", size=11, color=TEXT)
+    fig.text(0.56, 0.094, "Beyond the sampled region, the model extrapolates.", size=11, color=text)
     fig.text(0.055, 0.026, "Data adapted from Michele Ceriotti  ·  Statistical methods in atomistic "
-             "computer simulations, exercise 5  ·  CC BY-SA 4.0", size=9, color=TEXT)
+             "computer simulations, exercise 5  ·  CC BY-SA 4.0", size=9, color=text)
     return fig, probability
+
+
+def export_comparison(stem, xy, pb, field, pick):
+    """Use a single fitted log-odds surface for print and both screens."""
+    for colours in (DAY, NIGHT):
+        ink, text, paper, _ = colours
+        with plt.rc_context({
+            "text.color": ink, "axes.labelcolor": text, "axes.titlecolor": ink,
+            "axes.facecolor": paper, "xtick.color": text, "ytick.color": text,
+            "pdf.fonttype": 42,
+        }):
+            fig, prediction = compare(xy, pb, field, pick, colours=colours)
+            try:
+                if colours == DAY:
+                    for extension in (".png", ".pdf"):
+                        fig.savefig(stem.with_suffix(extension), dpi=210)
+                suffix = "-dark" if colours == NIGHT else ""
+                fig.savefig(stem.with_name(f"{stem.name}-web{suffix}.png"), dpi=110)
+            finally:
+                plt.close(fig)
+    return prediction
 
 
 def main() -> None:
@@ -148,14 +169,8 @@ def main() -> None:
     fig, field, pick = fit_log_odds(xy, pb)
     fig.savefig(args.out / "lj38_committor_chemgp_logit.png")
     plt.close(fig)
-    with plt.rc_context({"text.color": INK, "axes.labelcolor": TEXT, "axes.titlecolor": INK,
-                         "xtick.color": TEXT, "ytick.color": TEXT, "pdf.fonttype": 42}):
-        fig, prediction = compare(xy, pb, field, pick)
-        stem = args.out / "lj38_committor_chemgp"
-        for extension in (".png", ".pdf"):
-            fig.savefig(stem.with_suffix(extension), dpi=210)
-        fig.savefig(stem.with_name(stem.name + "-web.png"), dpi=110)
-        plt.close(fig)
+    stem = args.out / "lj38_committor_chemgp"
+    prediction = export_comparison(stem, xy, pb, field, pick)
     np.savez_compressed(stem.with_suffix(".npz"), frames=xy, measured=pb, training=pick,
                         x=field.x, y=field.y, log_odds=field.values, prediction=prediction,
                         relative_variance=field.relative_variance)
