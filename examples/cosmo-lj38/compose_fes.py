@@ -132,6 +132,12 @@ def _draw(data, committor, colours):
     rule(fig, colours, 0.048, 0.958, 0.848)
     fig.text(0.048, 0.804, question, va="center", weight="bold", fontsize=14)
     ax = fig.add_axes([0.048, 0.187, 0.433, 0.596], facecolor=colours.paper)
+    if colours == NIGHT:
+        # Sparse cells must stand out from the unoccupied part of the map.
+        if committor:
+            palette = ["#508de1", "#78b7d5", "#e7d9b4", "#ed9862", "#ec5f4f"]
+        else:
+            palette = ["#8269cf", "#a372c0", "#309fbb", "#30bf9c", "#ddd04c"]
     cmap = LinearSegmentedColormap.from_list("sample", palette)
     mesh = ax.pcolormesh(ex, ey, np.ma.masked_invalid(values), cmap=cmap,
                          vmin=0.0, vmax=high, rasterized=True, zorder=2)

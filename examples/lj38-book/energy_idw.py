@@ -170,7 +170,7 @@ def paint(xy, energy, path, title, *, method, gm=None, ico=None, length=None):
                                linestyles=style)
                     keys.append(Line2D([], [], color=ink, ls=style, lw=1.6, label=f"{level:.0%}"))
         dots = dict(cmap=cmap, norm=norm, s=30 if len(z) < 150 else 9,
-                    linewidths=0.8, edgecolors=outline, zorder=4)
+                    linewidths=0.8, edgecolors="white", zorder=4)
         ax.scatter(*xy.T, c=z, **dots)
         bar = fig.colorbar(heat, cax=panel(0.77, 0.69, map_width, 0.13), orientation="horizontal")
         bar.set_label(r"Energy above the lowest sample  /  $\varepsilon$", size=10)
