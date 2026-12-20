@@ -30,6 +30,7 @@ OUT = ROOT / "docs" / "ceriotti-figs"
 
 def _save_dark(fig, path, **options):
     """Draw the same artists and colour scale on a dark page."""
+    from matplotlib.collections import PathCollection
     from matplotlib.patches import StepPatch
 
     from chemparseplot.plot.theme import RUHI_DARK_THEME, apply_axis_theme
@@ -43,6 +44,9 @@ def _save_dark(fig, path, **options):
             axis.set_title(title, loc="left", pad=10, color=theme.textcolor)
         for line in (*axis.get_xgridlines(), *axis.get_ygridlines()):
             line.set_color(theme.gridcolor)
+        for layer in axis.collections:
+            if isinstance(layer, PathCollection) and layer.get_array() is not None:
+                layer.set_linewidth(0.5)
         for patch in axis.patches:
             if isinstance(patch, StepPatch):
                 patch.set_color("#60d4c6")
@@ -62,6 +66,9 @@ def _save_cells(fes, out):
 
     grid = plot_fes_grid(fes, title="LJ38   /   Transition-state sample")
     grid.savefig(out / "grid.png", dpi=240)
+    # The lowest measured cost is almost black. Give empty bins a separate colour.
+    mesh = grid.axes[0].collections[0]
+    mesh.set_cmap(mesh.get_cmap().with_extremes(bad="#456677"))
     _save_dark(grid, out / "grid-dark.png", dpi=240)
     plt.close(grid)
 
