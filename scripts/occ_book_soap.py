@@ -63,9 +63,9 @@ NGRID = 180
 
 
 def load_min(path: Path, n_atoms: int = N_ATOMS) -> tuple[np.ndarray, np.ndarray]:
-    raw = np.loadtxt(path)
+    raw = np.loadtxt(path, ndmin=2)
     expect = 1 + 3 * n_atoms
-    if raw.ndim != 2 or raw.shape[1] != expect:
+    if n_atoms <= 0 or not raw.size or raw.shape[1] != expect or not np.isfinite(raw).all():
         raise SystemExit(f"{path}: expected (*, {expect}), got {raw.shape}")
     return raw[:, 0].astype(float), raw[:, 1:].reshape(-1, n_atoms, 3)
 
@@ -147,9 +147,10 @@ def build_fps(frames: np.ndarray, kind: str, n_r: int, n_a: int) -> np.ndarray:
 
 def _family_chunk(frames: np.ndarray, n_r: int, n_a: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     n = frames.shape[0]
+    n_atoms = frames.shape[1]
     mean_rows = np.empty((n, n_r + n_a))
     std_rows = np.empty((n, 2 * (n_r + n_a)))
-    sort_rows = np.empty((n, N_ATOMS * (n_r + n_a)))
+    sort_rows = np.empty((n, n_atoms * (n_r + n_a)))
     for i in range(n):
         fp, cn = atom_fps(frames[i], n_r, n_a)
         mean_rows[i] = fp.mean(axis=0)
@@ -164,7 +165,7 @@ def chunk_path(n_r: int, n_a: int, i: int) -> Path:
 
 def run_fp_chunk(chunk: int, chunks: int, n_r: int, n_a: int) -> Path:
     DEST.mkdir(parents=True, exist_ok=True)
-    energy, frames = load_min(MINFILE)
+    energy, frames = load_min(MINFILE, N_ATOMS)
     n = frames.shape[0]
     lo = n * chunk // chunks
     hi = n * (chunk + 1) // chunks
@@ -183,9 +184,6 @@ def build_family(frames: np.ndarray, n_r: int, n_a: int, workers: int = 10) -> d
     script = Path(__file__).resolve()
     procs = []
     for i in range(workers):
-        dest = chunk_path(n_r, n_a, i)
-        if dest.is_file() and dest.stat().st_size > 1000:
-            continue
         cmd = [
             sys.executable,
             str(script),
@@ -197,6 +195,12 @@ def build_family(frames: np.ndarray, n_r: int, n_a: int, workers: int = 10) -> d
             str(n_r),
             "--n-a",
             str(n_a),
+            "--min",
+            str(MINFILE),
+            "--dest",
+            str(DEST),
+            "--n-atoms",
+            str(frames.shape[1]),
         ]
         procs.append(subprocess.Popen(cmd))
     rc = 0
@@ -206,10 +210,10 @@ def build_family(frames: np.ndarray, n_r: int, n_a: int, workers: int = 10) -> d
         raise SystemExit(f"fingerprint worker failed rc={rc}")
     mean_p, std_p, sort_p = [], [], []
     for i in range(workers):
-        z = np.load(chunk_path(n_r, n_a, i))
-        mean_p.append(z["mean"])
-        std_p.append(z["meanstd"])
-        sort_p.append(z["sorted"])
+        with np.load(chunk_path(n_r, n_a, i)) as z:
+            mean_p.append(z["mean"])
+            std_p.append(z["meanstd"])
+            sort_p.append(z["sorted"])
     out = {
         "mean": np.vstack(mean_p),
         "meanstd": np.vstack(std_p),
@@ -618,7 +622,7 @@ def describe_split(fp: np.ndarray) -> dict:
 
 def main() -> None:
     DEST.mkdir(parents=True, exist_ok=True)
-    energy, frames = load_min(MINFILE)
+    energy, frames = load_min(MINFILE, N_ATOMS)
     if abs(float(energy[GM_IDX]) - GM_E) > 1e-3 or abs(float(energy[ICO_IDX]) - ICO_E) > 1e-3:
         raise SystemExit(f"index check failed E[0]={energy[GM_IDX]} E[40]={energy[ICO_IDX]}")
     rel = np.clip(energy - float(energy.min()), 0.0, None)
@@ -744,14 +748,74 @@ def main() -> None:
     )}))
 
 
+def write_hist_cli(
+    kind: str,
+    n_r: int,
+    n_a: int,
+    hist_path: Path,
+    energy_path: Path | None,
+    workers: int,
+) -> None:
+    DEST.mkdir(parents=True, exist_ok=True)
+    energy, frames = load_min(MINFILE, N_ATOMS)
+    if workers > 1:
+        fp = build_family(frames, n_r, n_a, workers=workers)[kind]
+    else:
+        fp = build_fps(frames, kind, n_r, n_a)
+    hist_path.parent.mkdir(parents=True, exist_ok=True)
+    with hist_path.open("w") as fh:
+        fh.write(
+            f"# SOAP {kind} n_r={n_r} n_a={n_a} rows={fp.shape[0]} D={fp.shape[1]}\n"
+        )
+        np.savetxt(fh, fp, fmt="%.8e")
+    print("wrote", hist_path, fp.shape)
+    if energy_path is not None:
+        energy_path.parent.mkdir(parents=True, exist_ok=True)
+        np.savetxt(energy_path, energy, fmt="%.10e")
+        print("wrote", energy_path, energy.shape)
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--fp-chunk", type=int, default=None)
     ap.add_argument("--fp-chunks", type=int, default=10)
     ap.add_argument("--n-r", type=int, default=N_R)
     ap.add_argument("--n-a", type=int, default=N_A)
+    ap.add_argument("--min", type=Path, default=None)
+    ap.add_argument("--dest", type=Path, default=None)
+    ap.add_argument("--n-atoms", type=int, default=None)
+    ap.add_argument(
+        "--hist",
+        type=Path,
+        default=None,
+        help="write SOAP fingerprints as a landfold .hist and exit",
+    )
+    ap.add_argument("--kind", choices=("mean", "meanstd", "sorted"), default="mean")
+    ap.add_argument("--energy-out", type=Path, default=None)
     args = ap.parse_args()
+    if args.fp_chunks < 1 or args.n_r < 1 or args.n_a < 0:
+        ap.error("choose at least one chunk and radial bin and a nonnegative angular bin count")
+    if args.fp_chunk is not None and not 0 <= args.fp_chunk < args.fp_chunks:
+        ap.error("--fp-chunk must be an index below --fp-chunks")
+    if args.n_atoms is not None and args.n_atoms < 1:
+        ap.error("--n-atoms must be positive")
+    if args.energy_out is not None and args.hist is None:
+        ap.error("--energy-out requires --hist")
+    if args.hist is not None:
+        outputs = [p.resolve() for p in (args.hist, args.energy_out) if p is not None]
+        if len(set(outputs)) != len(outputs) or (args.min or MINFILE).resolve() in outputs:
+            ap.error("use distinct paths for the input, histogram and energies")
+    if args.min is not None:
+        MINFILE = args.min
+    if args.dest is not None:
+        DEST = args.dest
+    if args.n_atoms is not None:
+        N_ATOMS = args.n_atoms
     if args.fp_chunk is not None:
         run_fp_chunk(args.fp_chunk, args.fp_chunks, args.n_r, args.n_a)
+    elif args.hist is not None:
+        write_hist_cli(
+            args.kind, args.n_r, args.n_a, args.hist, args.energy_out, args.fp_chunks
+        )
     else:
         main()
