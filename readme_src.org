@@ -16,6 +16,21 @@ randomised pair search, Gram-matrix Euclidean distances.
 Rust 1.89 or newer. The [[https://landfold.rgoswami.me/getting-started.html][distance example]] checks the same geometry across
 400 orders of magnitude with [[https://rgsafemath.rgoswami.me/][rgsafemath]].
 
+* Where does the map extrapolate?
+
+[[https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/c4acdfb16f0addd5640761d37f1fe982be231be0/landfold/lj38_committor_chemgp-web.png]]
+
+Compare all 3,451 measurements with a fit to the log odds of 400
+frames. The dashed contours show relative variance in the log odds.
+Run these commands from the repository root with =uv= and =landfold=
+on the path.
+
+#+begin_src sh
+bash examples/cosmo-lj38/run.sh
+uv run --script scripts/committor_chemgp.py --out examples/cosmo-lj38/out
+uv run --script scripts/oos_chemgp.py --out examples/cosmo-lj38/out
+#+end_src
+
 * CLI
 
 #+begin_src sh
@@ -43,8 +58,8 @@ figures use =plot.landfold.plot_fes= via =rgpycrumbs landfold plot-fes=.
 =--features python= binds =embed_euclid=, =project_euclid=,
 =farthest_euclid=, and =fes_xy=. pyo3/numpy stay on 0.29 so the graph
 shares one major with dlpk 0.4.1. dlpk's =pyo3= feature stays off.
-The packaged bridge dependencies are available with
-=pip install 'landfold[chemparseplot]'=.
+Install the =chemparseplot= extra on the [[https://landfold.rgoswami.me/downloads/v0.4.1/][downloaded wheel]].
+The [[https://landfold.rgoswami.me/getting-started.html][installation example]] also covers a source build.
 
 * License
 

@@ -21,7 +21,7 @@ or build from source with Rust 1.89 or newer. The
 checks the same geometry across 400 orders of magnitude with
 [rgsafemath](https://rgsafemath.rgoswami.me/).
 
-## Reproduce this figure
+## Reproduce the measured maps
 
 With Rust and [uv](https://docs.astral.sh/uv/) installed, run these commands
 from the repository root. The [LJ38 example](examples/cosmo-lj38/README.org)
@@ -32,6 +32,23 @@ includes the data and writes PNG, PDF, SVG and the underlying grid to
 cargo build --release --locked --bin landfold
 bash examples/cosmo-lj38/run.sh
 ```
+
+## Where does the map extrapolate?
+
+![Measured LJ38 committors beside the Gaussian process prediction with dashed uncertainty contours](https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/c4acdfb16f0addd5640761d37f1fe982be231be0/landfold/lj38_committor_chemgp-web.png)
+
+On the left are all 3,451 frames. On the right the dots mark the 400
+used to fit the log odds. Colour gives the probability of reaching B first.
+Dashed contours show relative variance in the log odds.
+
+Keep the projected coordinates in place and run both fits.
+
+```sh
+uv run --script scripts/committor_chemgp.py --out examples/cosmo-lj38/out
+uv run --script scripts/oos_chemgp.py --out examples/cosmo-lj38/out
+```
+
+[Compare committors, PDF](https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/c4acdfb16f0addd5640761d37f1fe982be231be0/landfold/lj38_committor_chemgp.pdf) · [Training frames and arrays](https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/c4acdfb16f0addd5640761d37f1fe982be231be0/landfold/lj38_committor_chemgp.npz) · [Occupancy fit, PDF](https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/c4acdfb16f0addd5640761d37f1fe982be231be0/landfold/lj38_oos_chemgp.pdf)
 
 [Download the printable figures](https://huggingface.co/datasets/HaoZeke/plot-docs/tree/8b9739e6946cd01ffa137db6d5064d98d557aee0/landfold) in PDF, PNG or SVG.
 The example adapts [M. Ceriotti's exercise 5](https://github.com/lab-cosmo/sampling-tutorial/tree/bf9b1018215102021847ffb374706defbbe0c16e/ex5) under

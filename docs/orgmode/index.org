@@ -28,6 +28,23 @@ Data adapted from M. Ceriotti, [[https://github.com/lab-cosmo/sampling-tutorial/
 The maps, coordination histograms and rendered structures are available
 under [[https://creativecommons.org/licenses/by-sa/4.0/][CC BY-SA 4.0]].
 
+* Predict the committor
+
+Select 400 frames for a Gaussian process fit. The two panels share
+one probability scale. The [[file:getting-started.org][worked example]] explains why the
+uncertainty contours refer to log odds.
+
+#+begin_export rst
+.. figure:: /_figures/landfold/lj38_committor_chemgp-web.png
+   :alt: Measured probabilities for 3,451 frames beside a full prediction on the same axes. Dots on the prediction mark the 400 training frames. Dashed contours show relative variance in log odds.
+   :target: https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/c4acdfb16f0addd5640761d37f1fe982be231be0/landfold/lj38_committor_chemgp.pdf
+
+   Both panels use the same colours. The dashed contours show where
+   the prediction is less constrained by the measurements. Their values
+   measure relative variance in log odds on the displayed grid.
+
+#+end_export
+
 * Check the minima
 
 [[file:minima.org][Compare the two descriptors]] on 64 quenched LJ38 structures. The

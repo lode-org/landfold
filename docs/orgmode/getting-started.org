@@ -142,6 +142,107 @@ An empty response from =cmp= means the two files agree byte for byte.
 This checks the scheduling of a single build on one machine. Different
 compilers or processors may produce different floating-point results.
 
+* Where does the map extrapolate?
+
+Starting from this structure, how likely is the cluster to reach
+basin B before basin A? The committor gives this probability. Fit
+the log odds so the Gaussian process can predict any real value.
+The inverse transform puts the colours back on a probability scale.
+
+The fit uses 400 of the 3,451 frames, chosen with a fixed seed.
+To keep the logarithms finite, the fit clips training probabilities
+to the interval [0.001, 0.999]. The measured panel retains the
+original values.
+
+Run both commands from the repository root with the files from the
+projection in place. They use =chemparseplot= and =rgpycrumbs= in
+isolated environments.
+
+#+begin_src sh
+uv run --script scripts/committor_chemgp.py --out examples/cosmo-lj38/out
+uv run --script scripts/oos_chemgp.py --out examples/cosmo-lj38/out
+#+end_src
+
+#+begin_export rst
+.. figure:: /_figures/landfold/lj38_committor_chemgp-web.png
+   :alt: Measured probabilities for 3,451 frames beside a full prediction on the same axes. Dots on the prediction mark the 400 training frames. Dashed contours show relative variance in log odds.
+   :target: https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/c4acdfb16f0addd5640761d37f1fe982be231be0/landfold/lj38_committor_chemgp.pdf
+
+   Both panels use the same colours. The dashed contours show where
+   the prediction is less constrained by the measurements. Their values
+   measure relative variance in log odds on the displayed grid.
+
+#+end_export
+
+Open =lj38_committor_chemgp.pdf= in the output directory or
+[[https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/c4acdfb16f0addd5640761d37f1fe982be231be0/landfold/lj38_committor_chemgp.pdf][download the comparison]]. The [[https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/c4acdfb16f0addd5640761d37f1fe982be231be0/landfold/lj38_committor_chemgp.npz][numerical archive]] contains the measured
+frames and the training row numbers, starting at zero. The arrays
+=log_odds=, =prediction= and =relative_variance= use the same grid.
+The first two are related by the logistic function. For the contours,
+chemparseplot smooths the variance with a Gaussian of standard deviation
+two grid cells and scales the result from zero to one on this grid.
+
+** How large is the error away from the training frames?
+
+Keep the 400 training indices aside. Read the colour at each of the
+other 3,051 locations by bilinear interpolation on the saved grid.
+Compare the mean absolute error with that of a constant map that
+assigns the median training probability to every location.
+
+In =examples/cosmo-lj38=, run this with NumPy and SciPy. The grid
+has one row per vertical coordinate. Reverse each pair of coordinates
+for the lookup.
+
+#+begin_src python
+import numpy as np
+from scipy.interpolate import RegularGridInterpolator
+
+with np.load("out/lj38_committor_chemgp.npz") as data:
+    seen = data["training"]
+    p = data["measured"]
+    check = np.ones(len(p), dtype=bool)
+    check[seen] = False
+    lookup = RegularGridInterpolator(
+        (data["y"][:, 0], data["x"][0]), data["prediction"]
+    )
+    predicted = lookup(data["frames"][check, ::-1])
+    error = np.abs(predicted - p[check])
+    baseline = np.abs(np.median(p[seen]) - p[check])
+    print(len(error), round(float(error.mean()), 3), round(float(baseline.mean()), 3))
+#+end_src
+
+#+begin_example
+3051 0.133 0.325
+#+end_example
+
+The last two numbers are the errors for the displayed map and the
+constant map. All frames contribute to the projection. Only the
+committor values for the 400 selected frames enter the fit. This
+checks interpolation within one sample. A different trajectory would
+be needed to test transfer.
+
+** What the sample density tells us
+
+The second command fits the relative cost of observing a cell.
+This cost answers a different question. A frequently sampled cell
+can contain trajectories that reach either basin. The frames come
+from a transition-state sample. Their counts alone cannot tell us
+the equilibrium free energy or a transition rate.
+
+#+begin_export rst
+.. figure:: /_figures/landfold/lj38_oos_chemgp.png
+   :alt: Continuous occupancy cost over the LJ38 map with measured sites, uncertainty contours and the projected FCC and icosahedral structures.
+   :target: https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/c4acdfb16f0addd5640761d37f1fe982be231be0/landfold/lj38_oos_chemgp.pdf
+
+   The two labels locate separate projections of the reference structures.
+   Low predicted costs outside the sample are extrapolations.
+
+#+end_export
+
+Download the [[https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/c4acdfb16f0addd5640761d37f1fe982be231be0/landfold/lj38_oos_chemgp.pdf][occupancy fit]] and [[https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/c4acdfb16f0addd5640761d37f1fe982be231be0/landfold/lj38_oos_chemgp.npz][its numerical archive]]. The archive
+includes all four positions from =allrefs.proj=. Both comparisons
+adapt [[https://github.com/lab-cosmo/sampling-tutorial/tree/bf9b1018215102021847ffb374706defbbe0c16e/ex5][M. Ceriotti's exercise 5 data]] under [[https://creativecommons.org/licenses/by-sa/4.0/][CC BY-SA 4.0]].
+
 * Python feature
 
 Optional CPython module (=embed_euclid=, =project_euclid=,

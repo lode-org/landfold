@@ -12,6 +12,8 @@
 - Release counts and their scope: https://landfold.rgoswami.me/stats.html
 - Machine-readable snapshot: https://landfold.rgoswami.me/_static/stats.json
 
+- Compare measured committors and full GP predictions with relative variance: https://landfold.rgoswami.me/getting-started.html#where-does-the-map-extrapolate
+
 ## Core Commands & Capabilities
 
 - `landfold embed`: Torgerson MDS initialization + Polak-Ribiere CG (`Solver::Standard`), `--stoch`, `--anneal`, `--replica`, or HiGHS bound-constrained L-BFGS-QP (`--features highs`)

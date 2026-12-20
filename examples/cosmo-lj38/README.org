@@ -101,6 +101,10 @@ drawing proxy for the Lennard-Jones sites and hide all bonds.
 
 * Compare the committors
 
+[[https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/c4acdfb16f0addd5640761d37f1fe982be231be0/landfold/lj38_committor_chemgp-web.png]]
+
+[[https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/c4acdfb16f0addd5640761d37f1fe982be231be0/landfold/lj38_committor_chemgp.pdf][Comparison, PDF]] · [[https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/c4acdfb16f0addd5640761d37f1fe982be231be0/landfold/lj38_committor_chemgp.npz][Training frames and prediction grid]]
+
 #+begin_src sh
 uv run --script ../../scripts/committor_chemgp.py --out out
 #+end_src
@@ -119,6 +123,10 @@ Use =training= to recover the inputs. Use =relative_variance= to
 reproduce the contours.
 
 * Fit the occupancy cost
+
+[[https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/c4acdfb16f0addd5640761d37f1fe982be231be0/landfold/lj38_oos_chemgp.png]]
+
+[[https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/c4acdfb16f0addd5640761d37f1fe982be231be0/landfold/lj38_oos_chemgp.pdf][Occupancy fit, PDF]] · [[https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/c4acdfb16f0addd5640761d37f1fe982be231be0/landfold/lj38_oos_chemgp.npz][Predictions and projected references]]
 
 Which features of the map are supported by measurements? Compare
 =out/lj38_fes.png= with a fit through the occupied bins. From the
