@@ -7,7 +7,11 @@
 use std::path::Path;
 
 use ndarray::Array2;
+#[cfg(feature = "readcon-chemfiles")]
+use readcon_core::chemfiles_import::CHEMFILES_EXTRA_PREFIX;
 use readcon_core::types::ConFrame;
+#[cfg(feature = "readcon-chemfiles")]
+use readcon_core::types::FrameHeader;
 
 use crate::trajectory::FrameBatch;
 use crate::{LandfoldError, Result};
@@ -154,10 +158,48 @@ pub fn frames_batch(frames: &[ConFrame]) -> Result<FrameBatch> {
 
 /// Read a chemfiles-supported trajectory through readcon's canonical frame
 /// conversion layer.
+///
+/// The header of each frame has the lattice vectors of the file and, for an
+/// extended XYZ file with a `pbc` entry, its periodic axes.
 #[cfg(feature = "readcon-chemfiles")]
 pub fn read_trajectory_frames(path: &Path) -> Result<Vec<ConFrame>> {
-    readcon_core::chemfiles_import::con_frames_from_trajectory_path(path)
-        .map_err(|error| LandfoldError::Parse(error.to_string()))
+    let mut frames = readcon_core::chemfiles_import::con_frames_from_trajectory_path(path)
+        .map_err(|error| LandfoldError::Parse(error.to_string()))?;
+    for (index, frame) in frames.iter_mut().enumerate() {
+        restore_cell(&mut frame.header)
+            .map_err(|error| LandfoldError::Parse(format!("frame {index}: {error}")))?;
+    }
+    Ok(frames)
+}
+
+/// The cell matrix of chemfiles has the lattice vectors in its columns.
+/// readcon-core 0.27.2 stores it row by row, marks every axis of a cell as
+/// periodic and keeps the `pbc` entry as a text.
+#[cfg(feature = "readcon-chemfiles")]
+fn restore_cell(header: &mut FrameHeader) -> std::result::Result<(), String> {
+    if let Some(columns) = header.lattice_vectors() {
+        let vectors = [0, 1, 2].map(|vector| [0, 1, 2].map(|axis| columns[axis][vector]));
+        header
+            .set_lattice_vectors(vectors)
+            .map_err(|error| error.to_string())?;
+    }
+    let key = format!("{CHEMFILES_EXTRA_PREFIX}pbc");
+    if let Some(entry) = header.metadata.get(&key) {
+        let flags: Option<Vec<bool>> = entry.as_str().and_then(|text| {
+            text.split_whitespace()
+                .map(|flag| match flag.to_ascii_lowercase().as_str() {
+                    "t" | "true" => Some(true),
+                    "f" | "false" => Some(false),
+                    _ => None,
+                })
+                .collect()
+        });
+        let periodic = flags
+            .and_then(|flags| <[bool; 3]>::try_from(flags).ok())
+            .ok_or_else(|| format!("pbc must be three flags T or F, got {entry}"))?;
+        header.set_pbc(periodic);
+    }
+    Ok(())
 }
 
 /// Read a chemfiles-supported trajectory and return validated coordinates.
@@ -304,5 +346,44 @@ mod tests {
         assert_eq!(batch.frame_ids, vec![0, 1]);
         assert_eq!(batch.atom_ids, vec![0, 1]);
         assert_eq!(batch.length_unit.as_deref(), Some("angstrom"));
+    }
+
+    #[cfg(feature = "readcon-chemfiles")]
+    #[test]
+    fn an_extended_xyz_frame_keeps_its_cell_and_its_periodic_axes() {
+        let path = std::env::temp_dir().join(format!("landfold-pbc-{}.xyz", std::process::id()));
+        let read = |entry: &str| {
+            let xyz = format!(
+                "1\nLattice=\"7.5 0.0 0.0 3.75 6.5 0.0 0.5 -0.25 8.0\" \
+                 Properties=species:S:1:pos:R:3{entry}\nCu 1 2 3\n"
+            );
+            std::fs::write(&path, xyz).expect("write XYZ fixture");
+            read_trajectory_frames(&path)
+        };
+        for (entry, periodic) in [
+            ("", [true, true, true]),
+            (" pbc=\"T T F\"", [true, true, false]),
+            (" pbc=\"F F F\"", [false, false, false]),
+            (" pbc=\"False TRUE true\"", [false, true, true]),
+        ] {
+            let header = &read(entry).expect("read XYZ fixture")[0].header;
+            assert_eq!(header.pbc_effective(), periodic, "{entry}");
+            assert_eq!(
+                header.cell_matrix(),
+                [[7.5, 0.0, 0.0], [3.75, 6.5, 0.0], [0.5, -0.25, 8.0]]
+            );
+            let b = (3.75_f64 * 3.75 + 6.5 * 6.5).sqrt();
+            assert!((header.boxl[1] - b).abs() < 1e-14 * b);
+            let gamma = (3.75 / b).acos().to_degrees();
+            assert!((header.angles[2] - gamma).abs() < 1e-12 * gamma);
+        }
+        for entry in [" pbc=\"T T\"", " pbc=\"T T 2\"", " pbc=T"] {
+            let error = read(entry).expect_err(entry).to_string();
+            assert!(
+                error.contains("frame 0: pbc must be three flags"),
+                "{error}"
+            );
+        }
+        std::fs::remove_file(&path).expect("remove XYZ fixture");
     }
 }
