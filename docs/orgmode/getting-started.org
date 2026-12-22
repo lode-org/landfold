@@ -375,8 +375,9 @@ PRL 1989, DOI [[https://doi.org/10.1103/PhysRevLett.63.1195][10.1103/PhysRevLett
 used by the cluster-FES figure class. Bounds default to a 5% pad of
 the data; pass =--xmin --xmax --ymin --ymax= to fix the box
 (course LJ38 map: about =[-15,15]^2=). =--blur= is a separable
-Gaussian of the counts; =--floor= keeps the largest connected body;
-=--fmax= is the colour-scale clip (JCTC 2013 panel uses 2).
+Gaussian of the counts; =--floor= keeps the largest connected body and
+gives an empty bin inside it the highest =F= of the body; =--fmax= is the
+colour-scale clip (JCTC 2013 panel uses 2).
 
 #+begin_src sh
 landfold fes --input colvar.ld --nx 80 --ny 80 --kt 0.168 \

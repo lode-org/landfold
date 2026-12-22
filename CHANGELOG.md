@@ -5,6 +5,9 @@
 - Remove the Cargo feature `plot`. It added plotters to the build and no
   code used it. `landfold fes --svg` draws the quick map, and chemparseplot
   draws the figures for a page.
+- Put an empty hole of `landfold fes --floor` at the highest free energy of
+  the map. It had the lowest, so an unsampled bin looked like the deepest
+  basin.
 
 ## [0.4.1](https://github.com/lode-org/landfold/tree/v0.4.1) - 2026-12-19
 
