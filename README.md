@@ -72,6 +72,7 @@ landfold dist -D 30 -d 2 --low-file lm.ld --nbin 80 < hd.dat
 landfold mds -D 30 -d 2 --distances < hd.dat
 landfold fes --input ld.dat --svg fes.svg --csv fes.csv \
     --frames frames.xyz --cn-csv cn.csv
+landfold describe --input frames.con --descriptor soap > hd.dat
 rgpycrumbs landfold plot-energy --input cloud.energy.csv \
     --output energy.png --frame rmsd --method grad_imq
 rgpycrumbs landfold plot-fes --input fes.csv --output fes.png \
@@ -219,7 +220,8 @@ by the higher optional score and then by the smaller index.
 The fitted `Decaf` value retains the Eq. 3 eigenvalue-weighted projector for
 out-of-sample embedding, hard mean-shift labels, normalized fuzzy
 memberships, and one observed medoid representative per class. It is generic
-over descriptors: SOAP generation belongs in caller libraries.
+over descriptors. With the feature `rgdesc`, `decaf_from_soap_frames` computes
+the SOAP rows of the frames first.
 
 C++ goldens are `tests/goldens/cpp_oracle.txt`, rebuilt on the remote
 builder by `scripts/gen_cpp_goldens.sh` against the HaoZeke `addLocks`
@@ -282,7 +284,8 @@ cargo add landfold --features hdf5
 
 `readcon-chemfiles` adds foreign trajectory ingress through readcon's
 chemfiles conversion layer. Use `read_con_frames` or
-`read_trajectory_frames` when frame metadata is needed, and the corresponding
+`read_trajectory_frames` when frame metadata is needed (`read_frames` selects
+one of them from the name of the file), and the corresponding
 `*_positions` helpers when a validated `(n_atoms, 3)` array is the algorithm
 input. `read_con_batch` and `read_trajectory_batch` expose the same inputs as a
 format-neutral `FrameBatch`, retaining frame IDs, atom IDs, the length unit, and
@@ -296,6 +299,12 @@ It uses the same readcon import path as the Python wheels. If CMake
 version rejects Chemfiles' legacy minimum-version declaration, configure the
 native build with `CMAKE_POLICY_VERSION_MINIMUM=3.5`. The lean `readcon`
 feature works without Chemfiles or CMake.
+
+With the feature `rgdesc`, `landfold describe` and
+`featurize::featurize_con_frames` compute one row of SOAP, ACE, Steinhardt or
+pair descriptors for every frame. Each frame brings its own species, cell and
+periodic axes. The [manual](https://landfold.rgoswami.me/getting-started.html)
+maps the 31 frames of a bending water molecule.
 
 The adapter functions are also re-exported at the crate root when their
 feature is enabled, so `landfold::read_con_batch` and

@@ -156,6 +156,28 @@ pub fn frames_batch(frames: &[ConFrame]) -> Result<FrameBatch> {
     Ok(batch)
 }
 
+/// Read the frames of a structure file. A name that ends in `.con` or
+/// `.convel`, also with `.gz` or `.zst` after it, is a CON file. Zstandard
+/// files need the feature `zstd` of `readcon-core`. Chemfiles reads the other
+/// formats when the feature `readcon-chemfiles` is on.
+pub fn read_frames(path: &Path) -> Result<Vec<ConFrame>> {
+    let name = path.to_string_lossy().to_ascii_lowercase();
+    let name = name
+        .strip_suffix(".gz")
+        .or_else(|| name.strip_suffix(".zst"))
+        .unwrap_or(&name);
+    if name.ends_with(".con") || name.ends_with(".convel") {
+        return read_con_frames(path);
+    }
+    #[cfg(feature = "readcon-chemfiles")]
+    return read_trajectory_frames(path);
+    #[cfg(not(feature = "readcon-chemfiles"))]
+    Err(LandfoldError::Msg(format!(
+        "{}: this build reads CON files only, the feature readcon-chemfiles adds other formats",
+        path.display()
+    )))
+}
+
 /// Read a chemfiles-supported trajectory through readcon's canonical frame
 /// conversion layer.
 ///
@@ -279,6 +301,41 @@ mod tests {
                 .map(|symbols| symbols.iter().map(String::as_str).collect::<Vec<_>>()),
             Some(vec!["H", "H"])
         );
+    }
+
+    #[test]
+    fn the_name_of_a_file_selects_its_reader() {
+        use readcon_core::writer::ConFrameWriter;
+
+        let folder = std::env::temp_dir().join(format!("landfold-names-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).expect("create folder");
+        let mut plain = ConFrameWriter::from_path(folder.join("a.con")).expect("create a.con");
+        plain.write_frame(&frame(3.0)).expect("write a.con");
+        drop(plain);
+        let packed = folder.join("b.CONVEL.gz");
+        let mut packed = ConFrameWriter::from_path_gzip(packed).expect("create b.CONVEL.gz");
+        packed.write_frame(&frame(3.0)).expect("write b.CONVEL.gz");
+        drop(packed);
+        for name in ["a.con", "b.CONVEL.gz"] {
+            let frames = read_frames(&folder.join(name)).expect(name);
+            assert_eq!(frame_positions(&frames[0]).expect(name)[[0, 0]], 3.0);
+        }
+
+        std::fs::write(folder.join("c.xyz"), "1\n\nH 3 0 0\n").expect("write c.xyz");
+        let other = read_frames(&folder.join("c.xyz"));
+        #[cfg(feature = "readcon-chemfiles")]
+        assert_eq!(
+            frame_positions(&other.expect("c.xyz")[0]).expect("c.xyz")[[0, 0]],
+            3.0
+        );
+        #[cfg(not(feature = "readcon-chemfiles"))]
+        assert!(
+            other
+                .expect_err("c.xyz")
+                .to_string()
+                .contains("the feature readcon-chemfiles")
+        );
+        std::fs::remove_dir_all(&folder).expect("remove folder");
     }
 
     #[test]

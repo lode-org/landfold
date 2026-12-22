@@ -22,6 +22,7 @@
 - `landfold dist`: High- and low-dimensional pairwise distance statistics and histograms
 - `landfold mds`: Classical Torgerson MDS initialization (`--distances` emits sign-invariant pairwise distances)
 - `landfold fes`: Free-energy surface occupancy heatmaps (`F = -ln(rho / rho_max)`) and coordination-number histograms
+- `landfold describe`: SOAP, ACE, Steinhardt and pair descriptors of the frames of a structure file (`--features readcon,rgdesc`)
 
 ## Documentation pages
 

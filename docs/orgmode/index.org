@@ -69,6 +69,7 @@ high-dimensional molecular data (Ceriotti, Tribello, Parrinello,
 | =dist=      | high- and low-dimensional pairwise distances and histograms                                             |
 | =mds=       | classical Torgerson MDS; =--distances= dumps sign-invariant pairwise distances                          |
 | =fes=       | occupancy free-energy surface =F = -ln(ρ/ρ_max)= CSV/SVG + integer CN histogram                         |
+| =describe=  | descriptors of the frames of a structure file (features =readcon= and =rgdesc=)                         |
 
 * Installation and optional features
 

@@ -8,6 +8,14 @@
 - Put an empty hole of `landfold fes --floor` at the highest free energy of
   the map. It had the lowest, so an unsampled bin looked like the deepest
   basin.
+- Compute the descriptors of a structure file with `landfold describe`:
+  SOAP, ACE, Steinhardt order or pair functions from rgdesc, one row per
+  frame for `embed`, `landmarks` and `project`. In Rust,
+  `featurize_con_frames` takes the frames of a file, `featurize_trajectory`
+  takes coordinates and `descriptor_plan` selects a descriptor by its name.
+  The command needs the features `rgdesc` and `readcon`. The
+  [worked example](https://landfold.rgoswami.me/getting-started.html#map-the-frames-of-a-structure-file)
+  bends a water molecule.
 - Keep the cell and the periodic axes of an extended XYZ file. The lattice
   vectors of a cell with an angle other than 90 degrees were transposed, and
   `pbc="F F F"` counted as periodic.
