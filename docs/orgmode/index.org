@@ -73,8 +73,8 @@ high-dimensional molecular data (Ceriotti, Tribello, Parrinello,
 * Installation and optional features
 
 From a checkout, build the executable with ~cargo build --locked --release~.
-Cargo features include =parallel=, =python=, =plot=, =highs=, =readcon=,
-=readcon-chemfiles= and =hdf5=.
+Cargo features include =parallel=, =python=, =highs=, =readcon=,
+=readcon-chemfiles=, =hdf5= and =rgdesc=.
 
 For Python, [[file:getting-started.org][build the wheel with uv and maturin]]. It requires Python 3.10
 or newer and NumPy 2. Add the =chemparseplot= extra to the wheel

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Remove the Cargo feature `plot`. It added plotters to the build and no
+  code used it. `landfold fes --svg` draws the quick map, and chemparseplot
+  draws the figures for a page.
+
 ## [0.4.1](https://github.com/lode-org/landfold/tree/v0.4.1) - 2026-12-19
 
 - Keep Gaussian prototype labels unchanged when a descriptor is expressed
