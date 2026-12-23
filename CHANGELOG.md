@@ -18,6 +18,8 @@
   Its objectives have layout 1, like those of rgpot 3.8 and rgmin, so
   landfold accepts the provenance records of these libraries. The later
   commit has layout 3. `EINDIR_REVISION` names the commit of the release.
+- Take start coordinates with a stride in `minimize_stochastic`, for example a
+  view that runs backwards. It panicked.
 
 ## [0.5.0](https://github.com/lode-org/landfold/tree/v0.5.0) - 2026-12-23
 
