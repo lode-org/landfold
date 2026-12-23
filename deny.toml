@@ -39,5 +39,4 @@ allow-registry = ["https://github.com/rust-lang/crates.io-index"]
 allow-git = [
     "https://github.com/HaoZeke/eindir.git",
     "https://github.com/HaoZeke/xtsci-optimize.git",
-    "https://github.com/lode-org/readcon-core.git",
 ]

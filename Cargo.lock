@@ -1676,7 +1676,8 @@ dependencies = [
 [[package]]
 name = "readcon-core"
 version = "0.27.2"
-source = "git+https://github.com/lode-org/readcon-core.git?tag=v0.27.2#6c9adc21c546baef7029133c1e885099557ede15"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3719496fee85324a7ee066e89f0a361e11dc59a0c1248c71254bf16999ec6840"
 dependencies = [
  "cc",
  "chemfiles",
