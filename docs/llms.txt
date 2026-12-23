@@ -23,6 +23,7 @@
 - `landfold mds`: Classical Torgerson MDS initialization (`--distances` emits sign-invariant pairwise distances)
 - `landfold fes`: Free-energy surface occupancy heatmaps (`F = -ln(rho / rho_max)`) and coordination-number histograms
 - `landfold describe`: SOAP, ACE, Steinhardt and pair descriptors of the frames of a structure file (`--features readcon,rgdesc`)
+- `landfold provenance`: Record of a structure file from an eOn run with its digest, length unit, frame IDs and engine stamp (`--features readcon`)
 
 ## Documentation pages
 

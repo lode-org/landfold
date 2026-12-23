@@ -1,4 +1,5 @@
-//! landfold CLI: embed, project, landmarks, dist, mds, fes, describe.
+//! landfold CLI: embed, project, landmarks, dist, mds, fes, describe,
+//! provenance.
 //!
 //! `project` is a coarse-then-fine χ grid plus `--refine` steps
 //! (Ceriotti, Tribello, Parrinello, *J. Chem. Theory Comput.* **9**,
@@ -441,6 +442,19 @@ enum Cmd {
         /// JSON object with the settings that differ from the defaults of rgdesc
         #[arg(long, default_value = "{}")]
         settings: String,
+    },
+    /// Provenance record of a structure file from an eOn run, as input for `fes --provenance-json`
+    #[cfg(feature = "readcon")]
+    Provenance {
+        /// Structure file of the run
+        #[arg(long)]
+        input: PathBuf,
+        /// `results.dat` of the run
+        #[arg(long)]
+        results: PathBuf,
+        /// Name of the run
+        #[arg(long = "run-id")]
+        run_id: String,
     },
 }
 
@@ -1491,6 +1505,15 @@ fn main() -> landfold::Result<()> {
                 plan.schema().params_json
             )?;
             write_points(&mut out, &table, None)?;
+        }
+        #[cfg(feature = "readcon")]
+        Cmd::Provenance {
+            input,
+            results,
+            run_id,
+        } => {
+            let record = landfold::eon_provenance(&run_id, &input, &results)?;
+            writeln!(io::stdout().lock(), "{}", record.to_json())?;
         }
     }
     Ok(())

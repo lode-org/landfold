@@ -117,8 +117,8 @@ pub use provenance::{
 };
 #[cfg(feature = "readcon")]
 pub use readcon::{
-    frame_positions, frames_batch, frames_positions, read_con_batch, read_con_frames,
-    read_con_positions, read_frames,
+    eon_provenance, frame_positions, frames_batch, frames_positions, read_con_batch,
+    read_con_frames, read_con_positions, read_frames,
 };
 #[cfg(feature = "readcon-chemfiles")]
 pub use readcon::{read_trajectory_batch, read_trajectory_frames, read_trajectory_positions};

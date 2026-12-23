@@ -28,6 +28,12 @@
 - Refuse a provenance record of eOn, rgpot or eindir when its protocol or its
   objective ABI is not the one of this build. `landfold fes` and the Python
   `*_result` functions check the record before they read a point.
+- Write the provenance record of a structure file from an eOn run with
+  `landfold provenance`: the SHA-256 digest of the file, its length unit, the
+  frame IDs and the engine stamp in `results.dat`. In Rust, `eon_provenance`
+  returns the record. Both need the feature `readcon`. The
+  [worked example](https://landfold.rgoswami.me/getting-started.html#trace-a-map-to-its-eon-run)
+  follows a small band of platinum.
 
 ## [0.4.1](https://github.com/lode-org/landfold/tree/v0.4.1) - 2026-12-19
 

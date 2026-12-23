@@ -12,9 +12,10 @@ use readcon_core::chemfiles_import::CHEMFILES_EXTRA_PREFIX;
 use readcon_core::types::ConFrame;
 #[cfg(feature = "readcon-chemfiles")]
 use readcon_core::types::FrameHeader;
+use sha2::{Digest, Sha256};
 
 use crate::trajectory::FrameBatch;
-use crate::{LandfoldError, Result};
+use crate::{EngineCompatibility, LandfoldError, Provenance, Result};
 
 /// Read all frames from a canonical readcon CON or CONVEL file.
 pub fn read_con_frames(path: &Path) -> Result<Vec<ConFrame>> {
@@ -176,6 +177,23 @@ pub fn read_frames(path: &Path) -> Result<Vec<ConFrame>> {
         "{}: this build reads CON files only, the feature readcon-chemfiles adds other formats",
         path.display()
     )))
+}
+
+/// Record of a structure file from an eOn run: the SHA-256 digest of the file,
+/// the engine stamp in the `results.dat` of the run, and the length unit and
+/// the IDs of the frames. An engine that this build cannot use is an error.
+pub fn eon_provenance(run_id: &str, structures: &Path, results: &Path) -> Result<Provenance> {
+    let stamp = EngineCompatibility::from_results_dat(&std::fs::read_to_string(results)?)
+        .map_err(LandfoldError::Parse)?;
+    let mut digest = Sha256::new();
+    std::io::copy(&mut std::fs::File::open(structures)?, &mut digest)?;
+    let digest = format!("sha256:{:x}", digest.finalize());
+    let record =
+        Provenance::from_eon_compatibility(run_id, digest, &stamp).map_err(LandfoldError::Parse)?;
+    record.check_compatible().map_err(LandfoldError::Parse)?;
+    record
+        .with_frames(&frames_batch(&read_frames(structures)?)?)
+        .map_err(LandfoldError::Parse)
 }
 
 /// Read a chemfiles-supported trajectory through readcon's canonical frame

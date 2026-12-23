@@ -73,6 +73,7 @@ landfold mds -D 30 -d 2 --distances < hd.dat
 landfold fes --input ld.dat --svg fes.svg --csv fes.csv \
     --frames frames.xyz --cn-csv cn.csv
 landfold describe --input frames.con --descriptor soap > hd.dat
+landfold provenance --input neb.con --results results.dat --run-id band > record.json
 rgpycrumbs landfold plot-energy --input cloud.energy.csv \
     --output energy.png --frame rmsd --method grad_imq
 rgpycrumbs landfold plot-fes --input fes.csv --output fes.png \
@@ -301,6 +302,14 @@ It uses the same readcon import path as the Python wheels. If CMake
 version rejects Chemfiles' legacy minimum-version declaration, configure the
 native build with `CMAKE_POLICY_VERSION_MINIMUM=3.5`. The lean `readcon`
 feature works without Chemfiles or CMake.
+
+`landfold provenance` and `eon_provenance` write the provenance record of a
+structure file from an eOn run: its SHA-256 digest, the engine stamp in
+`results.dat`, the length unit and the frame IDs. `landfold fes` copies the
+record into a map, and `Provenance::to_eon_artifact` turns it into an entry of
+`landfoldArtifacts` in eOn's `JobResult`. The
+[manual](https://landfold.rgoswami.me/getting-started.html) traces a small
+band of platinum.
 
 With the feature `rgdesc`, `landfold describe` and
 `featurize::featurize_con_frames` compute one row of SOAP, ACE, Steinhardt or

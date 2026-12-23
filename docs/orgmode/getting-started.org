@@ -487,3 +487,47 @@ let classes = decaf_from_descriptors(table.view(), &DecafOptions::default())?;
 #+end_src
 
 =featurize_trajectory= takes coordinates that do not come from a file.
+
+* Trace a map to its eOn run
+
+=landfold provenance= writes a record of a structure file that
+[[https://eondocs.org/][eOn]] made. The record has the SHA-256 digest of the file, its length unit
+and the IDs of its frames. It also has the stamp that the eOn client left in
+=results.dat=. A small band of platinum is in the repository.
+
+#+begin_src sh
+cargo build --locked --release --features readcon --bin landfold
+landfold provenance --input tests/goldens/eon_neb/neb.con \
+    --results tests/goldens/eon_neb/results.dat --run-id pt-band > record.json
+#+end_src
+
+The seven images have the IDs 0 to 6, and their lengths are in angstrom.
+The client was built from commit =64774a7b= and took the forces from
+=morse_pt= in rgpot 3.7.0.
+
+The stamp is complete when [[https://eondocs.org/user_guide/optimizer.html][rgmin runs the optimizer]]. Set
+=opt_backend = rgmin= for the run, with a client whose =--features= list
+has =rgmin minimizers: enabled=.
+
+Give the record to =landfold fes=, and the header of the map keeps it.
+
+#+begin_src sh
+landfold fes --input fes.ld --provenance-json record.json --csv map.csv
+#+end_src
+
+Landfold knows protocol 1 of eOn, rgpot and eindir. An objective of rgpot
+or eindir also needs the ABI of the eindir release that this build links.
+Both commands stop at a record that does not fit, before they read a
+structure or a point.
+
+In Rust, the record of a map becomes an entry of =landfoldArtifacts= in
+eOn's =JobResult=, and the entry becomes a record again.
+
+#+begin_src rust
+use landfold::{Provenance, parse_fes_csv_header};
+
+let map = parse_fes_csv_header(&std::fs::read_to_string("map.csv")?)?;
+let record = map.provenance.expect("the map has a record");
+let entry = record.to_eon_artifact(&map.schema.expect("the map has a schema"))?;
+let (schema, source) = Provenance::from_eon_artifact(&entry)?;
+#+end_src
