@@ -76,17 +76,14 @@ impl ClassicalMdsModel {
         // reference does not define a rank tolerance; this scale-aware choice
         // prevents Eq. 3 from dividing by round-off eigenvalues.
         let rank_tolerance = largest * n.max(1) as f64 * f64::EPSILON;
-        let eigenvalues = Array1::from_iter(
-            pairs
-                .iter()
-                .map(|&(value, _)| if value > rank_tolerance { value } else { 0.0 }),
-        );
+        let eigenvalues: Vec<f64> = pairs
+            .iter()
+            .map(|&(value, _)| if value > rank_tolerance { value } else { 0.0 })
+            .collect();
         let numerical_rank = eigenvalues.iter().take_while(|&&value| value > 0.0).count();
         let dimension = match dimensions {
             MdsDimension::Fixed(value) => value,
-            MdsDimension::BrokenStick => {
-                broken_stick_dimension(eigenvalues.as_slice().expect("owned eigenvalue array"))
-            }
+            MdsDimension::BrokenStick => broken_stick_dimension(&eigenvalues),
         };
         if dimension == 0 || dimension > numerical_rank {
             return Err(LandfoldError::LowDim {
@@ -105,7 +102,7 @@ impl ClassicalMdsModel {
         }
         let embedding = project_with_projector(projector.view(), dist)?;
         Ok(Self {
-            eigenvalues,
+            eigenvalues: Array1::from_vec(eigenvalues),
             projector,
             embedding,
         })

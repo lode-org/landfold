@@ -313,7 +313,7 @@ fn unit_radius_cloud(points: ArrayView2<f64>) -> Option<Array2<f64>> {
     let radius = centered
         .rows()
         .into_iter()
-        .map(|row| blue_norm2(row.as_slice().expect("owned row-major cloud")))
+        .map(|row| blue_norm2(&row.to_vec()))
         .fold(0.0_f64, f64::max);
     centered.mapv_inplace(|x| x / radius);
     Some(centered)

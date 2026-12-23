@@ -61,13 +61,12 @@ fn unit_gap(a: ArrayView1<f64>, b: ArrayView1<f64>) -> Result<(Array1<f64>, f64)
             "axis refs must share a positive dimension",
         ));
     }
-    let mut u = Array1::from_iter(b.iter().zip(a).map(|(&x, &y)| x - y));
-    let gap = blue_norm2(u.as_slice().expect("owned displacement"));
+    let u: Vec<f64> = b.iter().zip(a).map(|(&x, &y)| x - y).collect();
+    let gap = blue_norm2(&u);
     if gap == 0.0 || !gap.is_finite() {
         return Err(LandfoldError::Msg("axis refs must differ".into()));
     }
-    u.mapv_inplace(|value| value / gap);
-    Ok((u, gap))
+    Ok((u.into_iter().map(|value| value / gap).collect(), gap))
 }
 
 /// `ξ(1-ξ)`: minima at the two refs, barrier at the midpoint.
@@ -121,14 +120,9 @@ pub fn axis_fit(
             return Err(LandfoldError::Msg("axis residual is not finite".into()));
         }
         for mut row in r.rows_mut() {
-            let values = row.as_slice_mut().expect("contiguous residual");
-            for x in values.iter_mut() {
-                *x /= scale;
-            }
-            let mean = rgsafemath_core::sum2(values) / n as f64;
-            for x in values {
-                *x -= mean;
-            }
+            row.mapv_inplace(|x| x / scale);
+            let mean = rgsafemath_core::sum2(&row.to_vec()) / n as f64;
+            row.mapv_inplace(|x| x - mean);
         }
         let mut cov = DMatrix::<f64>::zeros(d, d);
         for p in 0..d {
