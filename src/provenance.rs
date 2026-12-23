@@ -196,7 +196,9 @@ impl EngineCompatibility {
             layout_revision: u32::try_from(layout_revision)
                 .map_err(|_| "layoutRevision exceeds UInt32".to_owned())?,
             build_identity: text("buildIdentity")?,
-            readcon_spec_version: optional_integer("readconSpecVersion")?,
+            // An unset number of a packed `JobResult` reads as 0.
+            readcon_spec_version: optional_integer("readconSpecVersion")?
+                .filter(|&version| version != 0),
             readcon_min_version: optional_text("readconMinVersion")?,
             eon_schema_min_version: optional_text("eonSchemaMinVersion")?,
             rgpycrumbs_min_version: optional_text("rgpycrumbsMinVersion")?,
@@ -889,6 +891,9 @@ mod tests {
         let compatibility = EngineCompatibility::from_json(&stamp).unwrap();
         assert_eq!(compatibility.readcon_spec_version, Some(3));
         assert_eq!(compatibility.to_json(), stamp);
+        stamp["readconSpecVersion"] = json!(0);
+        let unset = EngineCompatibility::from_json(&stamp).unwrap();
+        assert_eq!(unset.readcon_spec_version, None);
     }
 
     #[test]

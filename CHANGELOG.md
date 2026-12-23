@@ -34,6 +34,9 @@
   returns the record. Both need the feature `readcon`. The
   [worked example](https://landfold.rgoswami.me/getting-started.html#trace-a-map-to-its-eon-run)
   follows a small band of platinum.
+- Exchange a result with eOn's `JobResult` from Python. `to_eon_artifact`
+  turns the schema and the provenance of a result into an entry of
+  `landfoldArtifacts`, and `from_eon_artifact` returns both.
 
 ## [0.4.1](https://github.com/lode-org/landfold/tree/v0.4.1) - 2026-12-19
 

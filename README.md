@@ -255,13 +255,23 @@ projections, and `x`, `y`, `free_energy`, and `density` for FES results.
 Each includes a `schema` key and a `metadata` dictionary. The `*_result`
 functions require `metadata["provenance"]` with schema `landfold.provenance.v1`,
 `run_id`, a `sha256:`-prefixed
-input digest, `engine_id`, `protocol_family`, protocol major/minor, eindir ABI
+input digest, `engine_id`, `protocol_family`, protocol major/minor, ABI
 layout, and DLPack major/minor fields. `rgpot` records additionally require
 the exact 40-digit `eindir_revision`. This keeps a low-dimensional plot
 joinable to the exact anneal/rgpot source without making Landfold evaluate the
 objective engine. A record of eOn, rgpot or eindir whose protocol or objective
 ABI is not the one of the installed Landfold raises `ValueError` before any
 numerical work.
+
+A record from `landfold provenance` also holds the engine stamp, the length
+unit and the frame IDs of an eOn run. `to_eon_artifact` turns the schema and
+the record of a result into an entry of `landfoldArtifacts` in eOn's
+`JobResult`, and `from_eon_artifact` returns both:
+
+```python
+entry = landfold.to_eon_artifact(result["schema"], result["metadata"]["provenance"])
+schema, record = landfold.from_eon_artifact(entry)
+```
 
 ```
 bash scripts/check_pyo3_pin.sh

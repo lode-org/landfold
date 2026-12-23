@@ -97,7 +97,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install bridge dependencies
-        run: python -m pip install --disable-pip-version-check maturin pytest uv
+        run: python -m pip install --disable-pip-version-check maturin pytest uv eon-schema
       - name: Test the LJ38 comparison scripts in isolated environments
         run: |
           uv run --script scripts/test_lj38_fields.py

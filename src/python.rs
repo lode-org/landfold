@@ -25,21 +25,28 @@ fn to_pyarray2<'py>(py: Python<'py>, mat: Array2<f64>) -> Bound<'py, PyArray2<f6
     PyArray2::from_owned_array(py, mat)
 }
 
-/// Read a provenance dictionary as JSON, so that Python and the command line
-/// accept the same records. NumPy integers count as integers.
-fn provenance_record(record: &Bound<'_, PyAny>) -> PyResult<Provenance> {
+/// A Python record as JSON, so that Python and the command line accept the same
+/// records. NumPy integers count as integers.
+fn to_json(record: &Bound<'_, PyAny>) -> PyResult<serde_json::Value> {
     let py = record.py();
     let options = PyDict::new(py);
     options.set_item("default", py.import("operator")?.getattr("index")?)?;
     let text: String = py
         .import("json")?
         .call_method("dumps", (record,), Some(&options))
-        .map_err(|error| PyValueError::new_err(format!("provenance: {error}")))?
+        .map_err(|error| PyValueError::new_err(format!("not a JSON record: {error}")))?
         .extract()?;
     serde_json::from_str(&text)
-        .map_err(|error| format!("provenance: {error}"))
-        .and_then(|value| Provenance::from_json(&value))
-        .map_err(PyValueError::new_err)
+        .map_err(|error| PyValueError::new_err(format!("not a JSON record: {error}")))
+}
+
+fn from_json<'py>(py: Python<'py>, value: &serde_json::Value) -> PyResult<Bound<'py, PyAny>> {
+    py.import("json")?
+        .call_method1("loads", (value.to_string(),))
+}
+
+fn provenance_record(record: &Bound<'_, PyAny>) -> PyResult<Provenance> {
+    Provenance::from_json(&to_json(record)?).map_err(PyValueError::new_err)
 }
 
 /// Check the provenance of a result before any numerical work.
@@ -315,6 +322,28 @@ fn fes_xy_result<'py>(
     Ok(result)
 }
 
+/// Entry of `landfoldArtifacts` in eOn's `JobResult` for a result with this
+/// schema and this provenance.
+#[pyfunction]
+fn to_eon_artifact<'py>(
+    schema: &str,
+    provenance: &Bound<'py, PyAny>,
+) -> PyResult<Bound<'py, PyAny>> {
+    let entry = provenance_record(provenance)?
+        .to_eon_artifact(schema)
+        .map_err(PyValueError::new_err)?;
+    from_json(provenance.py(), &entry)
+}
+
+/// Schema and provenance of an entry of `landfoldArtifacts` in eOn's
+/// `JobResult`.
+#[pyfunction]
+fn from_eon_artifact<'py>(artifact: &Bound<'py, PyAny>) -> PyResult<(String, Bound<'py, PyAny>)> {
+    let (schema, record) =
+        Provenance::from_eon_artifact(&to_json(artifact)?).map_err(PyValueError::new_err)?;
+    Ok((schema, from_json(artifact.py(), &record.to_json())?))
+}
+
 /// Named transfer families. Ceriotti sigmoid is the PNAS/JCTC path.
 /// Specs go to `fun_hd` / `fun_ld`.
 #[pyfunction]
@@ -465,6 +494,8 @@ fn landfold(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(mds_euclid, m)?)?;
     m.add_function(wrap_pyfunction!(joint_hist, m)?)?;
     m.add_function(wrap_pyfunction!(landmarks_euclid, m)?)?;
+    m.add_function(wrap_pyfunction!(to_eon_artifact, m)?)?;
+    m.add_function(wrap_pyfunction!(from_eon_artifact, m)?)?;
     m.add_function(wrap_pyfunction!(transfers, m)?)?;
     m.add_function(wrap_pyfunction!(solvers, m)?)?;
     m.add("version", crate::VERSION)?;

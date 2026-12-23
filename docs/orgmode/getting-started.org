@@ -496,9 +496,11 @@ and the IDs of its frames. It also has the stamp that the eOn client left in
 =results.dat=. A small band of platinum is in the repository.
 
 #+begin_src sh
-cargo build --locked --release --features readcon --bin landfold
-landfold provenance --input tests/goldens/eon_neb/neb.con \
-    --results tests/goldens/eon_neb/results.dat --run-id pt-band > record.json
+cargo build --locked --release --features readcon,rgdesc --bin landfold
+band=tests/goldens/eon_neb
+landfold provenance --input $band/neb.con --results $band/results.dat \
+    --run-id pt-band > record.json
+landfold describe --input $band/neb.con --descriptor inverse-distance > band.hd
 #+end_src
 
 The seven images have the IDs 0 to 6, and their lengths are in angstrom.
@@ -509,25 +511,37 @@ The stamp is complete when [[https://eondocs.org/user_guide/optimizer.html][rgmi
 =opt_backend = rgmin= for the run, with a client whose =--features= list
 has =rgmin minimizers: enabled=.
 
-Give the record to =landfold fes=, and the header of the map keeps it.
+The =*_result= functions of the Python package keep the record with their
+result. eOn lists such results in the field =landfoldArtifacts= of its
+=JobResult=, and =to_eon_artifact= writes an entry of this list.
 
-#+begin_src sh
-landfold fes --input fes.ld --provenance-json record.json --csv map.csv
+#+begin_src python
+import json
+from pathlib import Path
+
+import landfold
+import numpy as np
+
+record = json.loads(Path("record.json").read_text())
+band = np.loadtxt("band.hd")
+result = landfold.embed_euclid_result(band, metadata={"provenance": record})
+entry = landfold.to_eon_artifact(result["schema"], result["metadata"]["provenance"])
+schema, source = landfold.from_eon_artifact(entry)
 #+end_src
 
-Landfold knows protocol 1 of eOn, rgpot and eindir. An objective of rgpot
-or eindir also needs the ABI of the eindir release that this build links.
-Both commands stop at a record that does not fit, before they read a
-structure or a point.
-
-In Rust, the record of a map becomes an entry of =landfoldArtifacts= in
-eOn's =JobResult=, and the entry becomes a record again.
+=landfold fes --provenance-json record.json= writes the record of a sampling
+run into the header of its CSV file, and Rust reads it from there.
 
 #+begin_src rust
 use landfold::{Provenance, parse_fes_csv_header};
 
-let map = parse_fes_csv_header(&std::fs::read_to_string("map.csv")?)?;
+let map = parse_fes_csv_header(&std::fs::read_to_string("fes.csv")?)?;
 let record = map.provenance.expect("the map has a record");
 let entry = record.to_eon_artifact(&map.schema.expect("the map has a schema"))?;
 let (schema, source) = Provenance::from_eon_artifact(&entry)?;
 #+end_src
+
+Landfold knows protocol 1 of eOn, rgpot and eindir. An objective of rgpot
+or eindir also needs the ABI of the eindir release that this build links.
+A record that does not fit is an error, before Landfold reads a structure
+or a point.
