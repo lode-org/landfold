@@ -92,7 +92,7 @@ pub fn minimize(
     opts: &CgOpts,
 ) -> Result<CgReport> {
     validate_packed_init(init, stress.n, d)?;
-    let obj = ChiObjective::new(stress, d);
+    let obj = ChiObjective::try_new(stress, d)?;
     minimize_diff(&obj, init, opts)
 }
 
@@ -156,7 +156,7 @@ pub fn minimize_rgmin(
     method: Method,
 ) -> Result<CgReport> {
     validate_packed_init(init, stress.n, d)?;
-    let obj = ChiObjective::new(stress, d);
+    let obj = ChiObjective::try_new(stress, d)?;
     minimize_with(&obj, init, opts, method)
 }
 
