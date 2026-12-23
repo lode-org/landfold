@@ -1010,6 +1010,7 @@ dependencies = [
  "readcon-core",
  "rgdesc-core",
  "rgmin",
+ "rgpot-core",
  "rgsafemath-core 0.11.0",
  "serde_json",
  "sha2",
@@ -1078,6 +1079,15 @@ name = "log"
 version = "0.4.35"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
+
+[[package]]
+name = "maryada"
+version = "0.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c771bcdd0648e4bf72e914f1717159aae96ec98cf05458675e96e8f16a12061a"
+dependencies = [
+ "libm",
+]
 
 [[package]]
 name = "matrixmultiply"
@@ -1798,6 +1808,17 @@ dependencies = [
  "rand",
  "rgsafemath-core 0.10.1",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "rgpot-core"
+version = "3.8.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0c74535a45a0b7978a14c1451df8f49ce03b0bf10223d646a2e96013f8c5f57e"
+dependencies = [
+ "dlpk 0.1.5",
+ "eindir-core",
+ "maryada",
 ]
 
 [[package]]

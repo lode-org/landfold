@@ -13,6 +13,7 @@
 
 use nalgebra::{DMatrix, SymmetricEigen};
 use ndarray::{Array1, Array2, ArrayView1, ArrayView2};
+use rgsafemath_core::blue_norm2;
 
 use crate::error::{LandfoldError, Result};
 use crate::mds::classical_mds;
@@ -437,14 +438,16 @@ fn potential_from_pt(p_t: &Array2<f64>, gamma: f64) -> Result<Array2<f64>> {
 fn pairwise_rows(u: ArrayView2<f64>) -> Result<Array2<f64>> {
     let n = u.nrows();
     let mut d = Array2::<f64>::zeros((n, n));
+    // One scaled norm of the difference. A sum of squares overflows when the
+    // coordinates are large and the distance is not.
+    let mut delta = vec![0.0; u.ncols()];
     for i in 0..n {
         for j in 0..i {
-            let mut s = 0.0;
-            for k in 0..u.ncols() {
-                let e = u[(i, k)] - u[(j, k)];
-                s += e * e;
+            for (slot, (left, right)) in delta.iter_mut().zip(u.row(i).iter().zip(u.row(j).iter()))
+            {
+                *slot = left - right;
             }
-            let v = s.sqrt();
+            let v = blue_norm2(&delta);
             if !v.is_finite() {
                 return Err(LandfoldError::Msg(
                     "PHATE potential distance is not finite".into(),
@@ -530,6 +533,36 @@ mod tests {
             }
         }
         p
+    }
+
+    fn naive_row_distance(left: &[f64], right: &[f64]) -> f64 {
+        let mut sum = 0.0;
+        for (x, y) in left.iter().zip(right) {
+            let delta = x - y;
+            sum += delta * delta;
+        }
+        sum.sqrt()
+    }
+
+    #[test]
+    fn row_distance_records_the_old_sum_of_squares_and_the_scaled_norm() {
+        let ordinary = Array2::from_shape_vec((2, 3), vec![1.0, 2.0, 3.0, 4.0, 5.0, 6.0]).unwrap();
+        let old = naive_row_distance(
+            ordinary.row(0).as_slice().unwrap(),
+            ordinary.row(1).as_slice().unwrap(),
+        );
+        let new = pairwise_rows(ordinary.view()).unwrap()[(0, 1)];
+        let huge = Array2::from_shape_vec((2, 1), vec![1.0e200, -1.0e200]).unwrap();
+        let old_huge = naive_row_distance(&[1.0e200], &[-1.0e200]);
+        let new_huge = pairwise_rows(huge.view()).unwrap()[(0, 1)];
+        assert_eq!(
+            old, new,
+            "ordinary inputs: old sum of squares {old}, scaled norm {new}"
+        );
+        assert!(
+            !old_huge.is_finite() && new_huge.is_finite(),
+            "large inputs: old sum of squares {old_huge}, scaled norm {new_huge}"
+        );
     }
 
     #[test]

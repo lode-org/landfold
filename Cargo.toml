@@ -55,6 +55,7 @@ sha2 = { version = "0.10", optional = true }
 [dev-dependencies]
 approx = "0.5"
 criterion = "0.5"
+rgpot-core = "3.8"
 
 [[bench]]
 name = "chi"
