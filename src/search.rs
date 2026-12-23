@@ -6,7 +6,7 @@
 //! `β1=0.9`, `β2=0.999`, constant step). This is an extra arm. The
 //! default solver remains [`crate::cg::minimize`].
 
-use ndarray::ArrayView1;
+use ndarray::{Array1, ArrayView1};
 
 use crate::cg::{CgReport, packed_len, validate_packed_init};
 use crate::metric::{Euclid, Metric};
@@ -70,11 +70,11 @@ pub fn minimize_stochastic(
     validate_packed_init(init, n, d)?;
     let coordinate_len = packed_len(n, d)?;
     opts.validate()?;
-    let mut pos = init.to_owned();
+    let mut pos = init.to_vec();
     if n < 2 {
         return Ok(CgReport {
-            value: stress.try_eval(pos.view(), d)?.value,
-            coords: pos,
+            value: stress.try_eval(ArrayView1::from(&pos), d)?.value,
+            coords: Array1::from_vec(pos),
             steps: 0,
         });
     }
@@ -98,8 +98,8 @@ pub fn minimize_stochastic(
                 j = (j + 1) % n;
             }
             let (lo, hi) = if i > j { (j, i) } else { (i, j) };
-            let xi = &pos.as_slice().unwrap()[lo * d..(lo + 1) * d];
-            let xj = &pos.as_slice().unwrap()[hi * d..(hi + 1) * d];
+            let xi = &pos[lo * d..(lo + 1) * d];
+            let xj = &pos[hi * d..(hi + 1) * d];
             let ld = metric.dist(xi, xj)?;
             let (fld, dfld) = stress.tfun_ld.try_fdf(ld)?;
             let wij = stress.weights.as_ref().map(|w| w[(lo, hi)]).unwrap_or(1.0);
@@ -164,10 +164,10 @@ pub fn minimize_stochastic(
             }
         }
     }
-    let value = stress.try_eval(pos.view(), d)?.value;
+    let value = stress.try_eval(ArrayView1::from(&pos), d)?.value;
     Ok(CgReport {
         value,
-        coords: pos,
+        coords: Array1::from_vec(pos),
         steps: opts.steps,
     })
 }
@@ -177,7 +177,7 @@ mod tests {
     use super::*;
     use crate::stress::Stress;
     use crate::transfer::Transfer;
-    use ndarray::{Array2, array};
+    use ndarray::{Array2, array, s};
 
     #[test]
     fn reports_objective_at_returned_coordinates() {
@@ -192,6 +192,19 @@ mod tests {
         let report = minimize_stochastic(&stress, array![0.0, 1.0].view(), 1, &opts).unwrap();
         let expected = stress.eval(report.coords.view(), 1).value;
         assert_eq!(report.value, expected);
+    }
+
+    #[test]
+    fn takes_start_coordinates_that_run_backwards() {
+        let hd = Array2::from_shape_vec((2, 2), vec![0.0, 2.0, 2.0, 0.0]).unwrap();
+        let stress = Stress::new(hd.clone(), hd, Transfer::identity(), 1.0, None, None).unwrap();
+        let opts = StochOpts::default();
+        let forwards = array![0.0, 1.0];
+        let backwards = array![1.0, 0.0];
+        let expected = minimize_stochastic(&stress, forwards.view(), 1, &opts).unwrap();
+        let report = minimize_stochastic(&stress, backwards.slice(s![..;-1]), 1, &opts).unwrap();
+        assert_eq!(report.coords, expected.coords);
+        assert_eq!(report.value, expected.value);
     }
 
     #[test]

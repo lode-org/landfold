@@ -4,7 +4,7 @@
 //! the standard tensor contraction for Euclidean distances. Other metrics
 //! walk the upper triangle, in parallel when the `parallel` feature is on.
 
-use ndarray::{Array1, Array2, ArrayView2};
+use ndarray::{Array2, ArrayView2};
 
 use crate::error::Result;
 use crate::metric::{Metric, stable_euclid, validate_distance};
@@ -125,14 +125,14 @@ pub fn pairwise_euclid(points: ArrayView2<f64>) -> Result<Array2<f64>> {
     validate_finite_points(points)?;
     #[cfg(feature = "parallel")]
     let packed_len = checked_product(n, points.ncols(), "Euclidean pairwise point")?;
-    let norms: Array1<f64> = points
+    let norms: Vec<f64> = points
         .rows()
         .into_iter()
         .map(|r| r.iter().map(|x| x * x).sum())
         .collect();
     // ndarray 0.17 returns a column-major Gram when both factors have a unit
-    // leading stride, which is true for one coordinate column. Standard
-    // layout makes the packed index `i * n + j` address the row-major entry.
+    // leading stride, which is true for one coordinate column. In standard
+    // layout the entries of a row are next to each other.
     let gram_owned = points.dot(&points.t());
     let gram = gram_owned.as_standard_layout();
     let gemm_valid =
@@ -144,17 +144,16 @@ pub fn pairwise_euclid(points: ArrayView2<f64>) -> Result<Array2<f64>> {
         use rayon::prelude::*;
         let packed: Vec<f64> = points.iter().copied().collect();
         debug_assert_eq!(packed_len, packed.len());
-        let gram_s = gram.as_slice().expect("gram contiguous");
-        let norms_s = norms.as_slice().expect("norms contiguous");
         let rows: Vec<Vec<f64>> = (0..n)
             .into_par_iter()
             .map(|i| -> Result<Vec<f64>> {
+                let gram_row = gram.row(i);
                 let mut row = vec![0.0; i];
                 for j in 0..i {
                     let a = &packed[i * points.ncols()..(i + 1) * points.ncols()];
                     let b = &packed[j * points.ncols()..(j + 1) * points.ncols()];
                     let distance = if gemm_valid {
-                        gemm_euclid(norms_s[i], norms_s[j], gram_s[i * n + j])
+                        gemm_euclid(norms[i], norms[j], gram_row[j])
                             .unwrap_or_else(|| stable_euclid(a.iter(), b.iter()))
                     } else {
                         stable_euclid(a.iter(), b.iter())

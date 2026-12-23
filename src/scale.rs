@@ -52,7 +52,7 @@ pub fn suggest_scale(distances: &[f64]) -> Result<ScaleReport> {
 /// Maximum deviation of the empirical CDF from the chord of its endpoints.
 fn cdf_knee(sorted: &[f64]) -> f64 {
     let first = sorted[0];
-    let last = *sorted.last().unwrap();
+    let last = sorted[sorted.len() - 1];
     let span = last - first;
     if !(span > 0.0) {
         return first;

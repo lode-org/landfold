@@ -23,9 +23,22 @@ pub struct ChiObjective<'a> {
 
 impl<'a> ChiObjective<'a> {
     /// Unconstrained χ on packed coordinates of length `stress.n * d`.
+    ///
+    /// # Panics
+    ///
+    /// Panics where [`ChiObjective::try_new`] returns an error.
     pub fn new(stress: &'a Stress, d: usize) -> Self {
+        Self::try_new(stress, d)
+            .unwrap_or_else(|error| panic!("no objective with d = {d} coordinates: {error}"))
+    }
+
+    /// Unconstrained χ on packed coordinates of length `stress.n * d`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `d` is zero and when `stress.n * d` overflows.
+    pub fn try_new(stress: &'a Stress, d: usize) -> Result<Self> {
         Self::with_box(stress, d, -UNBOUNDED, UNBOUNDED)
-            .expect("unbounded ChiObjective bounds are valid")
     }
 
     /// Axis-aligned box on every packed coordinate (HiGHS-style clip).
@@ -109,6 +122,20 @@ mod tests {
         let s = Stress::new(hd, fhd, Transfer::identity(), 0.0, None, None).unwrap();
         let coords = Array::from_iter(pts.iter().copied());
         (s, coords)
+    }
+
+    #[test]
+    fn try_new_refuses_the_dimensions_that_new_panics_on() {
+        let (s, _) = toy();
+        assert!(ChiObjective::try_new(&s, 0).is_err());
+        assert!(ChiObjective::try_new(&s, usize::MAX).is_err());
+        assert_eq!(Objective::dim(&ChiObjective::try_new(&s, 2).unwrap()), 6);
+    }
+
+    #[test]
+    #[should_panic(expected = "d = 0")]
+    fn new_names_the_dimension_that_it_refuses() {
+        ChiObjective::new(&toy().0, 0);
     }
 
     #[test]

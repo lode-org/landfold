@@ -291,87 +291,64 @@ impl Stress {
 
     /// Evaluate χ and ∇χ on packed low-D coordinates (`n * d`).
     pub fn eval(&self, coords: ArrayView1<f64>, d: usize) -> StressEval {
-        let Some(expected_len) = self.n.checked_mul(d) else {
-            return StressEval {
-                value: OPTIMIZER_PENALTY,
-                grad: Array1::zeros(coords.len()),
-            };
-        };
-        if d == 0
-            || coords.len() != expected_len
-            || coords.as_slice().is_none()
-            || self.hd.as_slice().is_none()
-            || self.fhd.as_slice().is_none()
-            || self
-                .weights
-                .as_ref()
-                .is_some_and(|weights| weights.as_slice().is_none())
-        {
-            return StressEval {
-                value: OPTIMIZER_PENALTY,
-                grad: Array1::zeros(coords.len()),
-            };
-        }
         #[cfg(feature = "parallel")]
         {
-            self.eval_parallel(coords, d)
+            self.eval_with(coords, d, Self::sum_parallel)
         }
         #[cfg(not(feature = "parallel"))]
         {
-            self.eval_serial(coords, d)
+            self.eval_with(coords, d, Self::sum_serial)
         }
+    }
+
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub(crate) fn eval_serial(&self, coords: ArrayView1<f64>, d: usize) -> StressEval {
+        self.eval_with(coords, d, Self::sum_serial)
+    }
+
+    /// χ from one of the two kernels, or the optimizer penalty when
+    /// [`Self::pair_data`] gives it no slices.
+    fn eval_with(
+        &self,
+        coords: ArrayView1<f64>,
+        d: usize,
+        kernel: fn(&Self, &PairData<'_>) -> StressEval,
+    ) -> StressEval {
+        match self.pair_data(&coords, d) {
+            Some(data) => kernel(self, &data),
+            None => StressEval {
+                value: OPTIMIZER_PENALTY,
+                grad: Array1::zeros(coords.len()),
+            },
+        }
+    }
+
+    /// The arrays of an evaluation as slices.
+    ///
+    /// `None` unless `coords` holds `n * d` values with `d > 0` and every array
+    /// is contiguous.
+    fn pair_data<'a>(&'a self, coords: &'a ArrayView1<'_, f64>, d: usize) -> Option<PairData<'a>> {
+        if d == 0 || coords.len() != self.n.checked_mul(d)? {
+            return None;
+        }
+        let weights = match &self.weights {
+            Some(weights) => Some(weights.as_slice()?),
+            None => None,
+        };
+        Some(PairData {
+            n: self.n,
+            d,
+            coords: coords.as_slice()?,
+            hd: self.hd.as_slice()?,
+            fhd: self.fhd.as_slice()?,
+            weights,
+            omix: 1.0 - self.imix,
+        })
     }
 
     /// Checked evaluation for external callers with fallible input handling.
     pub fn try_eval(&self, coords: ArrayView1<f64>, d: usize) -> crate::error::Result<StressEval> {
-        self.validate_state()?;
-        if d == 0 {
-            return Err(crate::error::LandfoldError::LowDim {
-                low: 0,
-                high: self.n,
-            });
-        }
-        let coordinate_len = self.n.checked_mul(d).ok_or_else(|| {
-            crate::error::LandfoldError::Msg(
-                "stress coordinate dimension product overflowed".into(),
-            )
-        })?;
-        if coords.len() != coordinate_len {
-            return Err(crate::error::LandfoldError::Shape(
-                "stress coordinates must have length n * d",
-            ));
-        }
-        if coords.as_slice().is_none() {
-            return Err(crate::error::LandfoldError::Shape(
-                "stress coordinates must be contiguous",
-            ));
-        }
-        if coords.iter().any(|&value| !value.is_finite()) {
-            return Err(crate::error::LandfoldError::Msg(
-                "stress coordinates must be finite".into(),
-            ));
-        }
-        let packed = coords.as_slice().expect("contiguous coordinates");
-        for i in 0..self.n {
-            let xi = &packed[i * d..(i + 1) * d];
-            for j in 0..i {
-                let xj = &packed[j * d..(j + 1) * d];
-                let ld = Euclid.dist(xi, xj)?;
-                self.tfun_ld.try_fdf(ld)?;
-            }
-        }
-        let evaluation = self.eval(coords, d);
-        if !evaluation.value.is_finite()
-            || evaluation
-                .grad
-                .iter()
-                .any(|&component| !component.is_finite())
-        {
-            return Err(crate::error::LandfoldError::Msg(
-                "stress evaluation is non-finite".into(),
-            ));
-        }
-        Ok(evaluation)
+        self.try_eval_with(coords, d, Self::eval)
     }
 
     /// Same checks as [`Self::try_eval`], serial kernel only.
@@ -382,6 +359,15 @@ impl Stress {
         &self,
         coords: ArrayView1<f64>,
         d: usize,
+    ) -> crate::error::Result<StressEval> {
+        self.try_eval_with(coords, d, Self::eval_serial)
+    }
+
+    fn try_eval_with(
+        &self,
+        coords: ArrayView1<f64>,
+        d: usize,
+        eval: fn(&Self, ArrayView1<f64>, usize) -> StressEval,
     ) -> crate::error::Result<StressEval> {
         self.validate_state()?;
         if d == 0 {
@@ -400,17 +386,16 @@ impl Stress {
                 "stress coordinates must have length n * d",
             ));
         }
-        if coords.as_slice().is_none() {
+        let Some(packed) = coords.as_slice() else {
             return Err(crate::error::LandfoldError::Shape(
                 "stress coordinates must be contiguous",
             ));
-        }
-        if coords.iter().any(|&value| !value.is_finite()) {
+        };
+        if packed.iter().any(|&value| !value.is_finite()) {
             return Err(crate::error::LandfoldError::Msg(
                 "stress coordinates must be finite".into(),
             ));
         }
-        let packed = coords.as_slice().expect("contiguous coordinates");
         for i in 0..self.n {
             let xi = &packed[i * d..(i + 1) * d];
             for j in 0..i {
@@ -419,7 +404,7 @@ impl Stress {
                 self.tfun_ld.try_fdf(ld)?;
             }
         }
-        let evaluation = self.eval_serial(coords, d);
+        let evaluation = eval(self, coords, d);
         if !evaluation.value.is_finite()
             || evaluation
                 .grad
@@ -489,60 +474,27 @@ impl Stress {
         }
     }
 
-    #[cfg_attr(not(test), allow(dead_code))]
-    pub(crate) fn eval_serial(&self, coords: ArrayView1<f64>, d: usize) -> StressEval {
-        let n = self.n;
-        debug_assert_eq!(coords.len(), n * d);
-        let coords = coords.as_slice().expect("packed coords contiguous");
-        let hd = self.hd.as_slice().expect("hd contiguous");
-        let fhd = self.fhd.as_slice().expect("fhd contiguous");
-        let weights = self
-            .weights
-            .as_ref()
-            .map(|w| w.as_slice().expect("w contiguous"));
-        let omix = 1.0 - self.imix;
+    fn sum_serial(&self, data: &PairData<'_>) -> StressEval {
         let mut pval = 0.0;
         let mut tw = 0.0;
-        let mut pgrad = vec![0.0; n * d];
-        let data = PairData {
-            n,
-            d,
-            coords,
-            hd,
-            fhd,
-            weights,
-            omix,
-        };
+        let mut pgrad = vec![0.0; data.coords.len()];
         let mut acc = PairAccum {
             value: &mut pval,
             weight: &mut tw,
             grad: &mut pgrad,
         };
-        for i in 0..n {
-            self.pair_kernel(i, &data, &mut acc);
+        for i in 0..data.n {
+            self.pair_kernel(i, data, &mut acc);
         }
         Self::finish(pval, tw, pgrad)
     }
 
     #[cfg(feature = "parallel")]
-    fn eval_parallel(&self, coords: ArrayView1<f64>, d: usize) -> StressEval {
+    fn sum_parallel(&self, data: &PairData<'_>) -> StressEval {
         use rayon::prelude::*;
         use rgsafemath_core::Sum2;
 
-        let n = self.n;
-        debug_assert_eq!(coords.len(), n * d);
-        let data = PairData {
-            n,
-            d,
-            coords: coords.as_slice().expect("packed coords contiguous"),
-            hd: self.hd.as_slice().expect("hd contiguous"),
-            fhd: self.fhd.as_slice().expect("fhd contiguous"),
-            weights: self
-                .weights
-                .as_ref()
-                .map(|w| w.as_slice().expect("w contiguous")),
-            omix: 1.0 - self.imix,
-        };
+        let PairData { n, d, .. } = *data;
 
         // The line search depends on the last bits of both χ and ∇χ.
         // Indexed blocks fix the summation order independently of work
@@ -563,7 +515,7 @@ impl Stress {
                     grad: &mut grad,
                 };
                 for i in start..end {
-                    self.pair_kernel(i, &data, &mut acc);
+                    self.pair_kernel(i, data, &mut acc);
                 }
                 (value, weight, grad)
             })
