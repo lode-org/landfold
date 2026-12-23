@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Take readcon-core 0.27.2 from crates.io instead of its tag on GitHub. The
+  source is the same.
+- Compute the descriptors with rgdesc-core 0.4. `featurize::rgdesc_core`
+  re-exports this version, so code that builds its own plans moves to it. A
+  `CellSpec` with a negative diagonal entry now finds all its neighbours.
+
 ## [0.5.0](https://github.com/lode-org/landfold/tree/v0.5.0) - 2026-12-23
 
 - Remove the Cargo feature `plot`. It added plotters to the build and no
