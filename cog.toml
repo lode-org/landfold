@@ -1,0 +1,30 @@
+# CHANGELOG.md is written by hand. A release commit sets the version in
+# Cargo.toml, Cargo.lock, pixi.toml and CITATION.cff, and the vX.Y.Z tag marks it.
+from_latest_tag = true
+ignore_merge_commits = true
+ignore_fixup_commits = true
+disable_changelog = true
+disable_bump_commit = false
+generate_mono_repository_global_tag = true
+branch_whitelist = ["main"]
+tag_prefix = "v"
+skip_untracked = false
+
+pre_bump_hooks = []
+post_bump_hooks = []
+
+[git_hooks]
+
+[commit_types]
+bench = { changelog_title = "Benchmarks" }
+release = { changelog_title = "Releases", omit_from_changelog = true }
+
+[changelog]
+path = "CHANGELOG.md"
+template = "remote"
+remote = "github.com"
+repository = "landfold"
+owner = "lode-org"
+authors = [
+    { signature = "Rohit Goswami", username = "HaoZeke" },
+]
