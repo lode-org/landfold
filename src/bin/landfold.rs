@@ -118,7 +118,7 @@ enum Cmd {
         /// L-BFGS two-loop with trust/center projection (needs --features highs)
         #[arg(long)]
         highs: bool,
-        /// xtsci-optimize L-BFGS (extra arm; same ChiObjective)
+        /// rgmin L-BFGS (extra arm; same ChiObjective)
         #[arg(long)]
         lbfgs: bool,
         /// Box bounds `lo,hi` for `--highs`
@@ -840,7 +840,7 @@ fn main() -> landfold::Result<()> {
                         ));
                     }
                 } else if lbfgs {
-                    Solver::Xtsci(xtsci_optimize::Method::lbfgs())
+                    Solver::Rgmin(rgmin::Method::lbfgs())
                 } else if replica {
                     Solver::Replica(ReplicaOpts {
                         steps,

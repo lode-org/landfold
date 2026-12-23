@@ -392,7 +392,7 @@ fn solvers() -> Vec<(String, String)> {
         ),
         (
             "lbfgs".into(),
-            "xtsci-optimize L-BFGS, same ChiObjective".into(),
+            "rgmin L-BFGS, same ChiObjective".into(),
         ),
         (
             "highs".into(),

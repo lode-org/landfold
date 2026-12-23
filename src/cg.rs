@@ -1,11 +1,11 @@
-//! Polak-Ribiere conjugate gradient with Brent line search, via xtsci-optimize.
+//! Polak-Ribiere conjugate gradient with Brent line search, via rgmin.
 //!
 //! Direction and β are Nocedal and Wright algorithm 5.4 / 5.44 (Polak and
 //! Ribiere, *Rev. Fr. Inform. Rech. Opér.* **16**, 35 (1969)). Line search
 //! is Brent (*Algorithms for Minimization without Derivatives*, 1973).
 
 use ndarray::{Array1, ArrayView1};
-use xtsci_optimize::{Control, LineSearch, Method, Oracle};
+use rgmin::{Control, LineSearch, Method, Oracle};
 
 use eindir_core::DifferentiableObjective;
 
@@ -62,22 +62,21 @@ pub struct CgReport {
     pub steps: usize,
 }
 
+/// Settings for rgmin. Its default step cap of 0.2 is meant for atoms, and
+/// it reads the coordinates in triples; the points of a map have `d`
+/// coordinates in the units of the map. An infinite cap leaves it off.
 fn control(opts: &CgOpts) -> (Control, LineSearch) {
     (
-        Control {
-            maxiter: opts.maxiter,
-            gtol: opts.tol,
-            istep: opts.istep,
-            maxmove: None,
-        },
-        LineSearch::Brent {
-            maxiter: opts.ls_maxiter.max(20),
-            tol: opts.ls_tol,
-        },
+        Control::default()
+            .with_maxiter(opts.maxiter)
+            .with_gtol(opts.tol)
+            .with_istep(opts.istep)
+            .with_maxmove(f64::INFINITY),
+        LineSearch::brent(opts.ls_maxiter.max(20), opts.ls_tol),
     )
 }
 
-fn to_report(r: xtsci_optimize::Report) -> CgReport {
+fn to_report(r: rgmin::Report) -> CgReport {
     CgReport {
         value: r.value,
         coords: r.coords,
@@ -105,7 +104,7 @@ where
     minimize_with(obj, init, opts, Method::polak_ribiere())
 }
 
-/// Any xtsci-optimize [`Method`] on χ. landfold extra arms (L-BFGS, BFGS, ...) use this.
+/// Any rgmin [`Method`] on χ. landfold extra arms (L-BFGS, BFGS, ...) use this.
 pub fn minimize_with<O>(
     obj: &O,
     init: ArrayView1<f64>,
@@ -122,7 +121,7 @@ where
         ));
     }
     let (ctrl, ls) = control(opts);
-    xtsci_optimize::minimize_method(obj, init.to_owned(), &ctrl, method, ls)
+    rgmin::minimize_method(obj, init.to_owned(), &ctrl, method, ls)
         .map(to_report)
         .map_err(|e| LandfoldError::Optimize(e.to_string()))
 }
@@ -148,8 +147,8 @@ pub(crate) fn validate_packed_init(init: ArrayView1<'_, f64>, n: usize, d: usize
     Ok(())
 }
 
-/// Packed χ through xtsci-optimize. `Solver::Xtsci` uses this path.
-pub fn minimize_xtsci(
+/// Packed χ through any rgmin [`Method`]. `Solver::Rgmin` uses this path.
+pub fn minimize_rgmin(
     stress: &Stress,
     init: ArrayView1<f64>,
     d: usize,
@@ -219,6 +218,27 @@ mod tests {
             },
         );
         assert!(report.is_err());
+    }
+
+    /// A map can be hundreds of units wide. With the step cap for atoms the
+    /// 100 iterations of the default options end 20 units from the start.
+    #[test]
+    fn steps_have_no_cap_made_for_atoms() {
+        let target = array![300.0, -120.0, 45.0, 7.0];
+        let goal = target.clone();
+        let objective = Oracle::unbounded(4, move |x: ArrayView1<f64>| {
+            let gradient = &x - &goal;
+            (0.5 * gradient.dot(&gradient), gradient)
+        });
+        for method in [Method::polak_ribiere(), Method::lbfgs()] {
+            let start = Array1::zeros(4);
+            let report =
+                minimize_with(&objective, start.view(), &CgOpts::default(), method).unwrap();
+            assert!(report.steps < 10, "{} steps", report.steps);
+            for (reached, wanted) in report.coords.iter().zip(&target) {
+                assert!((reached - wanted).abs() < 1e-4, "{reached} for {wanted}");
+            }
+        }
     }
 
     #[test]

@@ -9,7 +9,7 @@
 //! unconstrained Polak-Ribiere CG.
 
 use ndarray::ArrayView1;
-use xtsci_optimize::{HighsStep, Lbfgs};
+use rgmin::{HighsStep, Lbfgs};
 
 use crate::cg::{CgReport, validate_packed_init};
 use crate::error::{LandfoldError, Result};
@@ -90,18 +90,11 @@ impl HighsOpts {
     }
 
     fn step(&self, d: usize, n_atoms: usize, trust: f64) -> HighsStep {
-        let equalities = Vec::new();
-        HighsStep {
-            trust: Some(trust),
-            lo: self.lo,
-            hi: self.hi,
-            equalities,
-            center_axes: if self.center {
-                Some((n_atoms, d))
-            } else {
-                None
-            },
-        }
+        HighsStep::default()
+            .with_trust(trust)
+            .with_lo(self.lo)
+            .with_hi(self.hi)
+            .with_center_axes(self.center.then_some((n_atoms, d)))
     }
 }
 
