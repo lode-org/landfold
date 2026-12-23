@@ -458,7 +458,28 @@ enum Cmd {
     },
 }
 
-fn main() -> landfold::Result<()> {
+fn main() -> std::process::ExitCode {
+    match run() {
+        Ok(()) => std::process::ExitCode::SUCCESS,
+        // The reader closed the stream after taking the lines it asked for.
+        Err(error) if reader_closed(&error) => std::process::ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("Error: {error:?}");
+            std::process::ExitCode::FAILURE
+        }
+    }
+}
+
+/// A closed pipe is the reader stopping, which is `ErrorKind::BrokenPipe`.
+/// A full disk and every other write failure keep their own kind.
+fn reader_closed(error: &landfold::LandfoldError) -> bool {
+    matches!(
+        error,
+        landfold::LandfoldError::Io(io) if io.kind() == std::io::ErrorKind::BrokenPipe
+    )
+}
+
+fn run() -> landfold::Result<()> {
     match Cli::parse().cmd {
         Cmd::Embed {
             high,

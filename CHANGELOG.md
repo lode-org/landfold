@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Exit 0 and print nothing when a result written to the standard output meets
+  a closed pipe. A full disk and every other write error are still printed
+  and still exit nonzero.
 - Take readcon-core 0.27.2 from crates.io instead of its tag on GitHub. The
   source is the same.
 - Compute the descriptors with rgdesc-core 0.4. `featurize::rgdesc_core`
