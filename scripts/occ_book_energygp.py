@@ -31,7 +31,7 @@ from numpy.linalg import cholesky, solve
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "docs" / "ceriotti-figs"
-SRC = Path("/tmp/landfold-occ-from-terra/landfold-occ-book")
+SRC = Path("/tmp/landfold-occ-remote/landfold-occ-book")
 ENERGY = Path("/tmp/occ-book/lj38.energy")
 MINS = Path("/tmp/occ-book/lj38_0013.min")
 CV = Path("/tmp/occ-book/lj38.cv")

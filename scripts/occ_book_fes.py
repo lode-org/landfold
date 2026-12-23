@@ -21,7 +21,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "docs" / "ceriotti-figs"
-SRC = Path("/tmp/landfold-occ-from-terra/landfold-occ-book")
+SRC = Path("/tmp/landfold-occ-remote/landfold-occ-book")
 if not SRC.is_dir():
     SRC = Path("/tmp/landfold-occ-book")
 

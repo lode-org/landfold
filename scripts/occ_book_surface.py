@@ -27,7 +27,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "docs" / "ceriotti-figs"
-SRC = Path("/tmp/landfold-occ-from-terra/landfold-occ-book")
+SRC = Path("/tmp/landfold-occ-remote/landfold-occ-book")
 ENERGY = Path("/tmp/occ-book/lj38.energy")
 CV = Path("/tmp/occ-book/lj38.cv")
 RENDER = Path("/tmp/occ-book/render")

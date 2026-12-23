@@ -18,7 +18,7 @@ fi
 
 export CXX="${CXX:-g++}"
 # addLocks make.in uses OpenBLAS. Probe default path, then $HOME/.local/lib
-# (rg.terra keeps the soname there), then netlib.
+# (a user build of OpenBLAS has its soname there), then netlib.
 if [ -z "${LLAPACK:-}" ]; then
   if echo 'int main(){return 0;}' | $CXX -x c++ - -lopenblas -o /tmp/landfold-blas-probe 2>/dev/null; then
     LLAPACK=-lopenblas

@@ -161,7 +161,7 @@ row indices in these scripts refer to that collection.
 - [[file:../../scripts/occ_book_dpair.py][Sorted pair distances]] gives 703 distances per row of =lj38_0013.min=.
   The [[file:../../scripts/occ_book_lfstruc.py][landmark comparison]] writes the distances among the landmarks
   to =D_lm.dist= and the distances to the query structures to =Q.dist=.
-  Its [[file:../../scripts/occ_book_lfstruc_terra.sh][driver]] reads those matrices from =WORK= and runs the executable
+  Its [[file:../../scripts/occ_book_lfstruc_run.sh][driver]] reads those matrices from =WORK= and runs the executable
   selected by =LANDFOLD=.
 - [[file:../../scripts/occ_book_q6_knn.py][Bond order]] uses the twelve nearest neighbours of each atom in
   =lj38_0013.min=. The two columns of the map give the order

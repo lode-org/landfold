@@ -258,7 +258,7 @@ def run_landfold(work: Path, frames: int, fun_hd: str, fun_ld: str) -> dict | No
         env = dict(os.environ, LANDFOLD=binary, WORK=str(work), STEPS=str(STEPS),
                    PREOPT=str(PREOPT), FUN_HD=fun_hd, FUN_LD=fun_ld, MIDWEIGHT=MIDWEIGHT,
                    INIT=str(work / "init.xy"))
-        subprocess.run(["bash", str(SCRIPTS / "occ_book_soap_chi_terra.sh")], env=env, check=True)
+        subprocess.run(["bash", str(SCRIPTS / "occ_book_soap_chi_run.sh")], env=env, check=True)
     xy = np.loadtxt(projection, ndmin=2)
     if xy.shape != (frames, 2) or not np.isfinite(xy).all():
         raise ValueError(f"Expected {frames} finite coordinate pairs, got {xy.shape}")

@@ -128,7 +128,7 @@ def project(work: Path, rows: int) -> dict:
     if not binary:
         raise FileNotFoundError(f"Cannot find {LANDFOLD}. Set LANDFOLD to the executable.")
     subprocess.run(
-        ["bash", str(SCRIPTS / "occ_book_lfstruc_terra.sh")],
+        ["bash", str(SCRIPTS / "occ_book_lfstruc_run.sh")],
         env={**os.environ, "LANDFOLD": binary, "WORK": str(work)},
         check=True,
     )

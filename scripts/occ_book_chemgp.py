@@ -23,7 +23,7 @@ from matplotlib.colors import LinearSegmentedColormap
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "docs" / "ceriotti-figs"
-PROJ = Path("/tmp/landfold-occ-from-terra/landfold-occ-book/lj38_asinh.proj")
+PROJ = Path("/tmp/landfold-occ-remote/landfold-occ-book/lj38_asinh.proj")
 ENERGY = Path("/tmp/occ-book/lj38.energy")
 
 PES = LinearSegmentedColormap.from_list(

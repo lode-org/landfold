@@ -33,7 +33,7 @@ ENERGY = BOOK / "lj38.energy"
 SOFT_XY = BOOK / "cand-soft-funnel" / "soft_funnel.xy"
 GEO_XY = BOOK / "cand-geostruc" / "asinh.xy"
 SRC_DIRS = (
-    Path("/tmp/landfold-occ-from-terra/landfold-occ-book"),
+    Path("/tmp/landfold-occ-remote/landfold-occ-book"),
     Path("/tmp/landfold-occ-book"),
 )
 OCC_NAME = "lj38_asinh_cer.proj"

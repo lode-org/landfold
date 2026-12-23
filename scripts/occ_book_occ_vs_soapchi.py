@@ -37,7 +37,7 @@ CHI_XYS = (
 )
 FIG = OUT / "elja_occ_lj38_occ_vs_soapchi.png"
 SRC_DIRS = (
-    Path("/tmp/landfold-occ-from-terra/landfold-occ-book"),
+    Path("/tmp/landfold-occ-remote/landfold-occ-book"),
     Path("/tmp/landfold-occ-book"),
 )
 OCC_PROJS = (

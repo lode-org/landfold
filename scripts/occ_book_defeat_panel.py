@@ -34,7 +34,7 @@ SOAP_XY = BOOK / "cand-soap" / "mean_r16a8_z.xy"
 SHEAP_XY = BOOK / "cand-sheap" / "sheap.xy"
 FIG = OUT / "elja_occ_lj38_defeat_panel.png"
 SRC_DIRS = (
-    Path("/tmp/landfold-occ-from-terra/landfold-occ-book"),
+    Path("/tmp/landfold-occ-remote/landfold-occ-book"),
     Path("/tmp/landfold-occ-book"),
 )
 OCC_PROJS = (
