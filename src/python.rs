@@ -9,7 +9,7 @@ use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
 
-use crate::provenance::{PROVENANCE_SCHEMA, Provenance};
+use crate::provenance::Provenance;
 use crate::{
     Euclid, IterOpts, LandmarkMode, MdsMode, ProjOpts, Transfer, embed_points, farthest_point,
     fes_from_points, joint_pairwise_hist, mds_from_points, pairwise_euclid, project_one,
@@ -25,104 +25,34 @@ fn to_pyarray2<'py>(py: Python<'py>, mat: Array2<f64>) -> Bound<'py, PyArray2<f6
     PyArray2::from_owned_array(py, mat)
 }
 
-fn validate_provenance_schema(schema: &str) -> Result<(), &'static str> {
-    if schema == PROVENANCE_SCHEMA {
-        Ok(())
-    } else {
-        Err("metadata.provenance.schema has an incompatible version")
-    }
+/// Read a provenance dictionary as JSON, so that Python and the command line
+/// accept the same records. NumPy integers count as integers.
+fn provenance_record(record: &Bound<'_, PyAny>) -> PyResult<Provenance> {
+    let py = record.py();
+    let options = PyDict::new(py);
+    options.set_item("default", py.import("operator")?.getattr("index")?)?;
+    let text: String = py
+        .import("json")?
+        .call_method("dumps", (record,), Some(&options))
+        .map_err(|error| PyValueError::new_err(format!("provenance: {error}")))?
+        .extract()?;
+    serde_json::from_str(&text)
+        .map_err(|error| format!("provenance: {error}"))
+        .and_then(|value| Provenance::from_json(&value))
+        .map_err(PyValueError::new_err)
 }
 
-#[allow(dead_code)]
+/// Check the provenance of a result before any numerical work.
 fn validated_metadata<'py>(metadata: Option<Bound<'py, PyDict>>) -> PyResult<Bound<'py, PyDict>> {
     let metadata = metadata.ok_or_else(|| {
         PyValueError::new_err("metadata with provenance is required for result artifacts")
     })?;
-    let provenance = metadata
-        .get_item("provenance")?
-        .ok_or_else(|| {
-            PyValueError::new_err("metadata.provenance is required for result artifacts")
-        })?
-        .cast::<PyDict>()
-        .map_err(|_| PyValueError::new_err("metadata.provenance must be a dictionary"))?
-        .to_owned();
-    let schema = provenance
-        .get_item("schema")?
-        .ok_or_else(|| PyValueError::new_err("metadata.provenance.schema is required"))?
-        .extract::<String>()
-        .map_err(|_| PyValueError::new_err("metadata.provenance.schema must be a string"))?;
-    validate_provenance_schema(&schema).map_err(PyValueError::new_err)?;
-    let string = |key: &str| -> PyResult<String> {
-        provenance
-            .get_item(key)?
-            .ok_or_else(|| PyValueError::new_err(format!("metadata.provenance.{key} is required")))?
-            .extract()
-            .map_err(|_| {
-                PyValueError::new_err(format!("metadata.provenance.{key} must be a string"))
-            })
-    };
-    let optional_string = |key: &str| -> PyResult<Option<String>> {
-        provenance
-            .get_item(key)?
-            .map(|value| {
-                value.extract().map_err(|_| {
-                    PyValueError::new_err(format!("metadata.provenance.{key} must be a string"))
-                })
-            })
-            .transpose()
-    };
-    let integer = |key: &str| -> PyResult<u16> {
-        provenance
-            .get_item(key)?
-            .ok_or_else(|| PyValueError::new_err(format!("metadata.provenance.{key} is required")))?
-            .extract()
-            .map_err(|_| {
-                PyValueError::new_err(format!("metadata.provenance.{key} must be an integer"))
-            })
-    };
-    let layout: u32 = provenance
-        .get_item("abi_layout_revision")?
-        .ok_or_else(|| {
-            PyValueError::new_err("metadata.provenance.abi_layout_revision is required")
-        })?
-        .extract()
-        .map_err(|_| {
-            PyValueError::new_err("metadata.provenance.abi_layout_revision must be an integer")
-        })?;
-    let engine_id = string("engine_id")?;
-    let run_id = string("run_id")?;
-    let input_digest = string("input_digest")?;
-    let protocol_family = string("protocol_family")?;
-    let protocol_major = integer("protocol_major")?;
-    let protocol_minor = integer("protocol_minor")?;
-    let dlpack_major = integer("dlpack_major")?;
-    let dlpack_minor = integer("dlpack_minor")?;
-    let record = match optional_string("eindir_revision")? {
-        Some(revision) => Provenance::new_with_eindir_revision(
-            run_id,
-            input_digest,
-            engine_id,
-            protocol_family,
-            protocol_major,
-            protocol_minor,
-            layout,
-            dlpack_major,
-            dlpack_minor,
-            revision,
-        ),
-        None => Provenance::new(
-            run_id,
-            input_digest,
-            engine_id,
-            protocol_family,
-            protocol_major,
-            protocol_minor,
-            layout,
-            dlpack_major,
-            dlpack_minor,
-        ),
-    };
-    record.map_err(PyValueError::new_err)?;
+    let provenance = metadata.get_item("provenance")?.ok_or_else(|| {
+        PyValueError::new_err("metadata.provenance is required for result artifacts")
+    })?;
+    provenance_record(&provenance)?
+        .check_compatible()
+        .map_err(PyValueError::new_err)?;
     Ok(metadata)
 }
 
@@ -541,16 +471,4 @@ fn landfold(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("eindir_revision", crate::EINDIR_REVISION)?;
     m.add("FUN_SPEC_HELP", crate::FUN_SPEC_HELP)?;
     Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn provenance_schema_is_required_and_versioned() {
-        assert!(validate_provenance_schema(PROVENANCE_SCHEMA).is_ok());
-        assert!(validate_provenance_schema("landfold.provenance.v2").is_err());
-        assert!(validate_provenance_schema("").is_err());
-    }
 }

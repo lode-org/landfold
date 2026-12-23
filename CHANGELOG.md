@@ -25,6 +25,9 @@
   the record with the `landfoldArtifacts` entries of eOn's `JobResult`.
   `Provenance` and `EngineCompatibility` have new public fields, so code that
   builds them field by field must name these.
+- Refuse a provenance record of eOn, rgpot or eindir when its protocol or its
+  objective ABI is not the one of this build. `landfold fes` and the Python
+  `*_result` functions check the record before they read a point.
 
 ## [0.4.1](https://github.com/lode-org/landfold/tree/v0.4.1) - 2026-12-19
 

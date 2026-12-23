@@ -1328,6 +1328,23 @@ fn main() -> landfold::Result<()> {
             csv_metadata,
             provenance_json,
         } => {
+            let provenance = if let Some(prov_path) = provenance_json {
+                let raw = std::fs::read_to_string(&prov_path)?;
+                let value: serde_json::Value = serde_json::from_str(&raw).map_err(|e| {
+                    landfold::LandfoldError::Parse(format!(
+                        "invalid JSON in --provenance-json {}: {e}",
+                        prov_path.display()
+                    ))
+                })?;
+                let prov = landfold::Provenance::from_json(&value).map_err(|msg| {
+                    landfold::LandfoldError::Parse(format!("invalid provenance: {msg}"))
+                })?;
+                prov.check_compatible()
+                    .map_err(landfold::LandfoldError::Parse)?;
+                Some(prov)
+            } else {
+                None
+            };
             let set = if let Some(p) = input {
                 read_points(std::io::BufReader::new(std::fs::File::open(p)?), 2, false)?
             } else {
@@ -1353,21 +1370,6 @@ fn main() -> landfold::Result<()> {
             if floor > 0.0 {
                 fes.connected_body(floor)?;
             }
-            let provenance = if let Some(prov_path) = provenance_json {
-                let raw = std::fs::read_to_string(&prov_path)?;
-                let value: serde_json::Value = serde_json::from_str(&raw).map_err(|e| {
-                    landfold::LandfoldError::Parse(format!(
-                        "invalid JSON in --provenance-json {}: {e}",
-                        prov_path.display()
-                    ))
-                })?;
-                let prov = landfold::Provenance::from_json(&value).map_err(|msg| {
-                    landfold::LandfoldError::Parse(format!("invalid provenance: {msg}"))
-                })?;
-                Some(prov)
-            } else {
-                None
-            };
             if let Some(p) = csv {
                 if provenance.is_some() || csv_metadata {
                     let mut body = Vec::new();

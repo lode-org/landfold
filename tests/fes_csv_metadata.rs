@@ -371,3 +371,38 @@ fn cli_rejects_invalid_metadata_before_creating_csv() {
     );
     assert!(!csv.exists());
 }
+
+#[test]
+fn cli_refuses_an_incompatible_producer_before_it_reads_the_points() {
+    let dir = scratch("fes-incompatible");
+    let csv = dir.join("fes.csv");
+    let record = dir.join("record.json");
+    let mut newer_protocol = sample_provenance();
+    newer_protocol.protocol_major = 2;
+    let mut older_layout = sample_provenance();
+    older_layout.protocol_family = "eindir.objective".into();
+    older_layout.abi_layout_revision = 1;
+    for (producer, reason) in [
+        (newer_protocol, "eon.objective artifact: protocol 2"),
+        (
+            older_layout,
+            "eindir.objective artifact: eindir objective layout 1",
+        ),
+    ] {
+        std::fs::write(&record, provenance_json(&producer)).unwrap();
+        let out = Command::new(landfold_bin())
+            .arg("fes")
+            .arg("--input")
+            .arg(dir.join("no-such-points.dat"))
+            .arg("--provenance-json")
+            .arg(&record)
+            .arg("--csv")
+            .arg(&csv)
+            .output()
+            .unwrap();
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert!(!out.status.success());
+        assert!(stderr.contains(reason), "{stderr}");
+        assert!(!csv.exists());
+    }
+}

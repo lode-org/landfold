@@ -258,7 +258,9 @@ input digest, `engine_id`, `protocol_family`, protocol major/minor, eindir ABI
 layout, and DLPack major/minor fields. `rgpot` records additionally require
 the exact 40-digit `eindir_revision`. This keeps a low-dimensional plot
 joinable to the exact anneal/rgpot source without making Landfold evaluate the
-objective engine.
+objective engine. A record of eOn, rgpot or eindir whose protocol or objective
+ABI is not the one of the installed Landfold raises `ValueError` before any
+numerical work.
 
 ```
 bash scripts/check_pyo3_pin.sh
