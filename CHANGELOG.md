@@ -39,6 +39,8 @@
   `landfoldArtifacts`, and `from_eon_artifact` returns both.
 - Fetch the published releases again when `docs/build.py` builds the manual.
   The download site refuses the default agent of urllib with status 403.
+- Use rgsafemath-core 0.11. The LJ38 example writes the same landmarks, map,
+  projections and free energies as with 0.9, byte for byte.
 
 ## [0.4.1](https://github.com/lode-org/landfold/tree/v0.4.1) - 2026-12-19
 
