@@ -72,6 +72,8 @@ landfold dist -D 30 -d 2 --low-file lm.ld --nbin 80 < hd.dat
 landfold mds -D 30 -d 2 --distances < hd.dat
 landfold fes --input ld.dat --svg fes.svg --csv fes.csv \
     --frames frames.xyz --cn-csv cn.csv
+landfold describe --input frames.con --descriptor soap > hd.dat
+landfold provenance --input neb.con --results results.dat --run-id band > record.json
 rgpycrumbs landfold plot-energy --input cloud.energy.csv \
     --output energy.png --frame rmsd --method grad_imq
 rgpycrumbs landfold plot-fes --input fes.csv --output fes.png \
@@ -219,7 +221,8 @@ by the higher optional score and then by the smaller index.
 The fitted `Decaf` value retains the Eq. 3 eigenvalue-weighted projector for
 out-of-sample embedding, hard mean-shift labels, normalized fuzzy
 memberships, and one observed medoid representative per class. It is generic
-over descriptors: SOAP generation belongs in caller libraries.
+over descriptors. With the feature `rgdesc`, `decaf_from_soap_frames` computes
+the SOAP rows of the frames first.
 
 C++ goldens are `tests/goldens/cpp_oracle.txt`, rebuilt on the remote
 builder by `scripts/gen_cpp_goldens.sh` against the HaoZeke `addLocks`
@@ -252,11 +255,23 @@ projections, and `x`, `y`, `free_energy`, and `density` for FES results.
 Each includes a `schema` key and a `metadata` dictionary. The `*_result`
 functions require `metadata["provenance"]` with schema `landfold.provenance.v1`,
 `run_id`, a `sha256:`-prefixed
-input digest, `engine_id`, `protocol_family`, protocol major/minor, eindir ABI
+input digest, `engine_id`, `protocol_family`, protocol major/minor, ABI
 layout, and DLPack major/minor fields. `rgpot` records additionally require
 the exact 40-digit `eindir_revision`. This keeps a low-dimensional plot
 joinable to the exact anneal/rgpot source without making Landfold evaluate the
-objective engine.
+objective engine. A record of eOn, rgpot or eindir whose protocol or objective
+ABI is not the one of the installed Landfold raises `ValueError` before any
+numerical work.
+
+A record from `landfold provenance` also holds the engine stamp, the length
+unit and the frame IDs of an eOn run. `to_eon_artifact` turns the schema and
+the record of a result into an entry of `landfoldArtifacts` in eOn's
+`JobResult`, and `from_eon_artifact` returns both:
+
+```python
+entry = landfold.to_eon_artifact(result["schema"], result["metadata"]["provenance"])
+schema, record = landfold.from_eon_artifact(entry)
+```
 
 ```
 bash scripts/check_pyo3_pin.sh
@@ -282,7 +297,8 @@ cargo add landfold --features hdf5
 
 `readcon-chemfiles` adds foreign trajectory ingress through readcon's
 chemfiles conversion layer. Use `read_con_frames` or
-`read_trajectory_frames` when frame metadata is needed, and the corresponding
+`read_trajectory_frames` when frame metadata is needed (`read_frames` selects
+one of them from the name of the file), and the corresponding
 `*_positions` helpers when a validated `(n_atoms, 3)` array is the algorithm
 input. `read_con_batch` and `read_trajectory_batch` expose the same inputs as a
 format-neutral `FrameBatch`, retaining frame IDs, atom IDs, the length unit, and
@@ -296,6 +312,20 @@ It uses the same readcon import path as the Python wheels. If CMake
 version rejects Chemfiles' legacy minimum-version declaration, configure the
 native build with `CMAKE_POLICY_VERSION_MINIMUM=3.5`. The lean `readcon`
 feature works without Chemfiles or CMake.
+
+`landfold provenance` and `eon_provenance` write the provenance record of a
+structure file from an eOn run: its SHA-256 digest, the engine stamp in
+`results.dat`, the length unit and the frame IDs. `landfold fes` copies the
+record into a map, and `Provenance::to_eon_artifact` turns it into an entry of
+`landfoldArtifacts` in eOn's `JobResult`. The
+[manual](https://landfold.rgoswami.me/getting-started.html) traces a small
+band of platinum.
+
+With the feature `rgdesc`, `landfold describe` and
+`featurize::featurize_con_frames` compute one row of SOAP, ACE, Steinhardt or
+pair descriptors for every frame. Each frame brings its own species, cell and
+periodic axes. The [manual](https://landfold.rgoswami.me/getting-started.html)
+maps the 31 frames of a bending water molecule.
 
 The adapter functions are also re-exported at the crate root when their
 feature is enabled, so `landfold::read_con_batch` and

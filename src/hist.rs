@@ -700,6 +700,9 @@ impl FreeEnergy {
     }
 
     /// Drop detached islands and fill interior holes so the map is one body.
+    ///
+    /// `F` grows as the density falls, so a hole without samples lies no lower
+    /// than any other bin of the body. It gets the highest `F` of the body.
     pub fn connected_body(&mut self, floor: f64) -> Result<()> {
         self.validate_state()?;
         if !floor.is_finite() || floor < 0.0 {
@@ -732,12 +735,22 @@ impl FreeEnergy {
         }
         fill_holes(&mut mask, ny, nx);
         keep_largest(&mut mask, ny, nx);
+        let mut highest = 0.0;
         for iy in 0..ny {
             for ix in 0..nx {
                 if !mask[iy * nx + ix] {
                     self.f[(iy, ix)] = None;
-                } else if self.f[(iy, ix)].is_none() {
-                    self.f[(iy, ix)] = Some(0.0);
+                } else if let Some(f) = self.f[(iy, ix)]
+                    && f > highest
+                {
+                    highest = f;
+                }
+            }
+        }
+        for iy in 0..ny {
+            for ix in 0..nx {
+                if mask[iy * nx + ix] && self.f[(iy, ix)].is_none() {
+                    self.f[(iy, ix)] = Some(highest);
                 }
             }
         }
@@ -1644,6 +1657,35 @@ mod tests {
         assert!(fes.f[(0, 0)].is_some());
         assert!(fes.f[(1, 0)].is_some());
         assert_eq!(fes.f[(2, 2)], None);
+    }
+
+    #[test]
+    fn connected_body_puts_an_empty_hole_at_the_highest_free_energy() {
+        // A closed ring of bins with 1 to 128 samples and nothing inside.
+        let ring = [
+            (0, 0),
+            (0, 1),
+            (0, 2),
+            (1, 2),
+            (2, 2),
+            (2, 1),
+            (2, 0),
+            (1, 0),
+        ];
+        let mut h = Histogram2d::new(0.0, 3.0, 3, 0.0, 3.0, 3).unwrap();
+        for (k, (iy, ix)) in ring.into_iter().enumerate() {
+            let samples = 2.0_f64.powi(k as i32);
+            h.add(ix as f64 + 0.5, iy as f64 + 0.5, samples).unwrap();
+        }
+        let mut fes = FreeEnergy::from_histogram(&h, 1.0).unwrap();
+        let sampled = fes.f.clone();
+        assert_eq!(sampled[(1, 1)], None);
+        fes.connected_body(0.001).unwrap();
+        for (iy, ix) in ring {
+            assert_eq!(fes.f[(iy, ix)], sampled[(iy, ix)]);
+        }
+        assert_eq!(fes.f[(1, 1)], sampled[(0, 0)]);
+        assert!((fes.f[(1, 1)].unwrap() - 128.0_f64.ln()).abs() < 1e-12);
     }
 
     #[test]

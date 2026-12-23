@@ -269,17 +269,90 @@ fn fes_csv_with_provenance_round_trips_and_keeps_numeric_body() {
     assert_eq!(meta.provenance.as_ref(), Some(&prov));
 }
 
+/// The placed rectangles of an SVG in drawing order, as left edge, top edge,
+/// width, height and colour. The background has no position.
+fn svg_cells(svg: &str) -> Vec<([f64; 4], [i32; 3])> {
+    let attribute = |tag: &str, name: &str| -> String {
+        let start = tag.find(&format!(" {name}=\"")).expect("attribute") + name.len() + 3;
+        tag[start..].split('"').next().unwrap().to_string()
+    };
+    svg.lines()
+        .filter(|tag| tag.starts_with("<rect x="))
+        .map(|tag| {
+            let box_ = ["x", "y", "width", "height"].map(|a| attribute(tag, a).parse().unwrap());
+            let fill = attribute(tag, "fill");
+            let mut rgb = fill
+                .trim_start_matches("rgb(")
+                .trim_end_matches(')')
+                .split(',')
+                .map(|c| c.parse().unwrap());
+            (box_, [(); 3].map(|()| rgb.next().unwrap()))
+        })
+        .collect()
+}
+
+/// Colour that an SVG shows at a pixel, `None` for the background.
+fn svg_colour(svg: &str, x: f64, y: f64) -> Option<[i32; 3]> {
+    svg_cells(svg)
+        .into_iter()
+        .rfind(|([left, top, w, h], _)| {
+            (*left..left + w).contains(&x) && (*top..top + h).contains(&y)
+        })
+        .map(|(_, rgb)| rgb)
+}
+
+const LOWEST: [i32; 3] = [230, 80, 20];
+const HIGHEST: [i32; 3] = [220, 235, 250];
+
 #[test]
-fn fes_svg_is_a_heatmap() {
-    let mut h = Histogram2d::new(0.0, 2.0, 2, 0.0, 2.0, 2).unwrap();
-    h.add(0.5, 0.5, 1.0).unwrap();
+fn fes_svg_puts_the_colour_of_every_bin_at_its_place() {
+    // F is 0, ln 2 and ln 4, and the colours end at ln 4.
+    let mut h = Histogram2d::new(0.0, 4.0, 4, 0.0, 2.0, 2).unwrap();
+    h.add(0.5, 0.5, 4.0).unwrap();
+    h.add(1.5, 1.5, 2.0).unwrap();
+    h.add(3.5, 1.5, 1.0).unwrap();
     let fes = FreeEnergy::from_histogram(&h, 1.0).unwrap();
     let mut svg = Vec::new();
-    fes.write_svg(&mut svg, 80, 60).unwrap();
-    let s = String::from_utf8(svg).unwrap();
-    assert!(s.contains("<svg"));
-    assert!(s.contains("</svg>"));
-    assert!(s.contains("rgb("));
+    fes.write_svg_scaled(&mut svg, 80, 60, 4.0_f64.ln())
+        .unwrap();
+    let svg = String::from_utf8(svg).unwrap();
+    assert!(svg.starts_with("<svg ") && svg.ends_with("</svg>\n"));
+
+    // The map takes the 44 rows above the colour bar, and y grows upwards.
+    let at = |x: f64, y: f64| svg_colour(&svg, 80.0 * x / 4.0, 44.0 * (1.0 - y / 2.0));
+    for (dx, dy) in [
+        (0.5, 0.5),
+        (0.02, 0.02),
+        (0.98, 0.02),
+        (0.02, 0.98),
+        (0.98, 0.98),
+    ] {
+        assert_eq!(at(dx, dy), Some(LOWEST), "{dx} {dy}");
+        assert_eq!(at(3.0 + dx, 1.0 + dy), Some(HIGHEST), "{dx} {dy}");
+        let middle = at(1.0 + dx, 1.0 + dy).expect("a sampled bin");
+        // Halfway between the ends lies a fifth of the way from the third
+        // colour of the scale, (40, 30, 140), to the fourth, (50, 110, 210).
+        for (got, want) in middle.into_iter().zip([42, 46, 154]) {
+            assert!((got - want).abs() <= 1, "{middle:?}");
+        }
+        for (ix, iy) in [(1, 0), (2, 0), (3, 0), (0, 1), (2, 1)] {
+            assert_eq!(
+                at(f64::from(ix) + dx, f64::from(iy) + dy),
+                None,
+                "{ix} {iy}"
+            );
+        }
+    }
+
+    // The bar runs from the lowest to the highest colour of the map.
+    let bar: Vec<_> = svg_cells(&svg)
+        .into_iter()
+        .filter(|(cell, _)| cell[1] >= 44.0)
+        .collect();
+    assert_eq!(bar.len(), 64);
+    assert_eq!(svg_cells(&svg).len(), 3 + bar.len());
+    assert_eq!((bar[0].1, bar[63].1), (LOWEST, HIGHEST));
+    assert!(bar.windows(2).all(|pair| pair[0].0[0] < pair[1].0[0]));
 }
 
 #[test]
@@ -385,8 +458,22 @@ fn cli_fes_csv_svg_and_cn() {
         std::fs::read_to_string(&csv).unwrap(),
         std::fs::read_to_string(golden("fes_half_density.csv")).unwrap()
     );
+    // An image of 800 by 640 with 8 % of the height for the colour bar.
     let svg_txt = std::fs::read_to_string(&svg).unwrap();
-    assert!(svg_txt.contains("<svg"));
+    let at = |x: f64, y: f64| svg_colour(&svg_txt, 400.0 * x, 588.8 * (1.0 - y / 2.0));
+    assert_eq!(at(0.5, 0.5), Some(LOWEST));
+    assert_eq!((at(1.5, 0.5), at(0.5, 1.5)), (None, None));
+    // F = ln 2 on a scale that ends at 2.
+    let share = (2.0_f64.ln() / 2.0 - 0.2) / 0.25;
+    let want = [
+        90.0 - 50.0 * share,
+        20.0 + 10.0 * share,
+        90.0 + 50.0 * share,
+    ];
+    let got = at(1.5, 1.5).expect("a sampled bin");
+    for (got, want) in got.into_iter().zip(want) {
+        assert!((f64::from(got) - want).abs() <= 1.0, "{got} {want}");
+    }
     assert_eq!(
         std::fs::read_to_string(&cn).unwrap(),
         std::fs::read_to_string(golden("cn_dimer.csv")).unwrap()

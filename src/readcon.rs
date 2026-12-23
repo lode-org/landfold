@@ -7,10 +7,15 @@
 use std::path::Path;
 
 use ndarray::Array2;
+#[cfg(feature = "readcon-chemfiles")]
+use readcon_core::chemfiles_import::CHEMFILES_EXTRA_PREFIX;
 use readcon_core::types::ConFrame;
+#[cfg(feature = "readcon-chemfiles")]
+use readcon_core::types::FrameHeader;
+use sha2::{Digest, Sha256};
 
 use crate::trajectory::FrameBatch;
-use crate::{LandfoldError, Result};
+use crate::{EngineCompatibility, LandfoldError, Provenance, Result};
 
 /// Read all frames from a canonical readcon CON or CONVEL file.
 pub fn read_con_frames(path: &Path) -> Result<Vec<ConFrame>> {
@@ -152,12 +157,89 @@ pub fn frames_batch(frames: &[ConFrame]) -> Result<FrameBatch> {
     Ok(batch)
 }
 
+/// Read the frames of a structure file. A name that ends in `.con` or
+/// `.convel`, also with `.gz` or `.zst` after it, is a CON file. Zstandard
+/// files need the feature `zstd` of `readcon-core`. Chemfiles reads the other
+/// formats when the feature `readcon-chemfiles` is on.
+pub fn read_frames(path: &Path) -> Result<Vec<ConFrame>> {
+    let name = path.to_string_lossy().to_ascii_lowercase();
+    let name = name
+        .strip_suffix(".gz")
+        .or_else(|| name.strip_suffix(".zst"))
+        .unwrap_or(&name);
+    if name.ends_with(".con") || name.ends_with(".convel") {
+        return read_con_frames(path);
+    }
+    #[cfg(feature = "readcon-chemfiles")]
+    return read_trajectory_frames(path);
+    #[cfg(not(feature = "readcon-chemfiles"))]
+    Err(LandfoldError::Msg(format!(
+        "{}: this build reads CON files only, the feature readcon-chemfiles adds other formats",
+        path.display()
+    )))
+}
+
+/// Record of a structure file from an eOn run: the SHA-256 digest of the file,
+/// the engine stamp in the `results.dat` of the run, and the length unit and
+/// the IDs of the frames. An engine that this build cannot use is an error.
+pub fn eon_provenance(run_id: &str, structures: &Path, results: &Path) -> Result<Provenance> {
+    let stamp = EngineCompatibility::from_results_dat(&std::fs::read_to_string(results)?)
+        .map_err(LandfoldError::Parse)?;
+    let mut digest = Sha256::new();
+    std::io::copy(&mut std::fs::File::open(structures)?, &mut digest)?;
+    let digest = format!("sha256:{:x}", digest.finalize());
+    let record =
+        Provenance::from_eon_compatibility(run_id, digest, &stamp).map_err(LandfoldError::Parse)?;
+    record.check_compatible().map_err(LandfoldError::Parse)?;
+    record
+        .with_frames(&frames_batch(&read_frames(structures)?)?)
+        .map_err(LandfoldError::Parse)
+}
+
 /// Read a chemfiles-supported trajectory through readcon's canonical frame
 /// conversion layer.
+///
+/// The header of each frame has the lattice vectors of the file and, for an
+/// extended XYZ file with a `pbc` entry, its periodic axes.
 #[cfg(feature = "readcon-chemfiles")]
 pub fn read_trajectory_frames(path: &Path) -> Result<Vec<ConFrame>> {
-    readcon_core::chemfiles_import::con_frames_from_trajectory_path(path)
-        .map_err(|error| LandfoldError::Parse(error.to_string()))
+    let mut frames = readcon_core::chemfiles_import::con_frames_from_trajectory_path(path)
+        .map_err(|error| LandfoldError::Parse(error.to_string()))?;
+    for (index, frame) in frames.iter_mut().enumerate() {
+        restore_cell(&mut frame.header)
+            .map_err(|error| LandfoldError::Parse(format!("frame {index}: {error}")))?;
+    }
+    Ok(frames)
+}
+
+/// The cell matrix of chemfiles has the lattice vectors in its columns.
+/// readcon-core 0.27.2 stores it row by row, marks every axis of a cell as
+/// periodic and keeps the `pbc` entry as a text.
+#[cfg(feature = "readcon-chemfiles")]
+fn restore_cell(header: &mut FrameHeader) -> std::result::Result<(), String> {
+    if let Some(columns) = header.lattice_vectors() {
+        let vectors = [0, 1, 2].map(|vector| [0, 1, 2].map(|axis| columns[axis][vector]));
+        header
+            .set_lattice_vectors(vectors)
+            .map_err(|error| error.to_string())?;
+    }
+    let key = format!("{CHEMFILES_EXTRA_PREFIX}pbc");
+    if let Some(entry) = header.metadata.get(&key) {
+        let flags: Option<Vec<bool>> = entry.as_str().and_then(|text| {
+            text.split_whitespace()
+                .map(|flag| match flag.to_ascii_lowercase().as_str() {
+                    "t" | "true" => Some(true),
+                    "f" | "false" => Some(false),
+                    _ => None,
+                })
+                .collect()
+        });
+        let periodic = flags
+            .and_then(|flags| <[bool; 3]>::try_from(flags).ok())
+            .ok_or_else(|| format!("pbc must be three flags T or F, got {entry}"))?;
+        header.set_pbc(periodic);
+    }
+    Ok(())
 }
 
 /// Read a chemfiles-supported trajectory and return validated coordinates.
@@ -240,6 +322,41 @@ mod tests {
     }
 
     #[test]
+    fn the_name_of_a_file_selects_its_reader() {
+        use readcon_core::writer::ConFrameWriter;
+
+        let folder = std::env::temp_dir().join(format!("landfold-names-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).expect("create folder");
+        let mut plain = ConFrameWriter::from_path(folder.join("a.con")).expect("create a.con");
+        plain.write_frame(&frame(3.0)).expect("write a.con");
+        drop(plain);
+        let packed = folder.join("b.CONVEL.gz");
+        let mut packed = ConFrameWriter::from_path_gzip(packed).expect("create b.CONVEL.gz");
+        packed.write_frame(&frame(3.0)).expect("write b.CONVEL.gz");
+        drop(packed);
+        for name in ["a.con", "b.CONVEL.gz"] {
+            let frames = read_frames(&folder.join(name)).expect(name);
+            assert_eq!(frame_positions(&frames[0]).expect(name)[[0, 0]], 3.0);
+        }
+
+        std::fs::write(folder.join("c.xyz"), "1\n\nH 3 0 0\n").expect("write c.xyz");
+        let other = read_frames(&folder.join("c.xyz"));
+        #[cfg(feature = "readcon-chemfiles")]
+        assert_eq!(
+            frame_positions(&other.expect("c.xyz")[0]).expect("c.xyz")[[0, 0]],
+            3.0
+        );
+        #[cfg(not(feature = "readcon-chemfiles"))]
+        assert!(
+            other
+                .expect_err("c.xyz")
+                .to_string()
+                .contains("the feature readcon-chemfiles")
+        );
+        std::fs::remove_dir_all(&folder).expect("remove folder");
+    }
+
+    #[test]
     fn converts_frames_into_the_format_neutral_batch() {
         let mut first = frame(0.0);
         first.header.set_frame_index(41);
@@ -304,5 +421,44 @@ mod tests {
         assert_eq!(batch.frame_ids, vec![0, 1]);
         assert_eq!(batch.atom_ids, vec![0, 1]);
         assert_eq!(batch.length_unit.as_deref(), Some("angstrom"));
+    }
+
+    #[cfg(feature = "readcon-chemfiles")]
+    #[test]
+    fn an_extended_xyz_frame_keeps_its_cell_and_its_periodic_axes() {
+        let path = std::env::temp_dir().join(format!("landfold-pbc-{}.xyz", std::process::id()));
+        let read = |entry: &str| {
+            let xyz = format!(
+                "1\nLattice=\"7.5 0.0 0.0 3.75 6.5 0.0 0.5 -0.25 8.0\" \
+                 Properties=species:S:1:pos:R:3{entry}\nCu 1 2 3\n"
+            );
+            std::fs::write(&path, xyz).expect("write XYZ fixture");
+            read_trajectory_frames(&path)
+        };
+        for (entry, periodic) in [
+            ("", [true, true, true]),
+            (" pbc=\"T T F\"", [true, true, false]),
+            (" pbc=\"F F F\"", [false, false, false]),
+            (" pbc=\"False TRUE true\"", [false, true, true]),
+        ] {
+            let header = &read(entry).expect("read XYZ fixture")[0].header;
+            assert_eq!(header.pbc_effective(), periodic, "{entry}");
+            assert_eq!(
+                header.cell_matrix(),
+                [[7.5, 0.0, 0.0], [3.75, 6.5, 0.0], [0.5, -0.25, 8.0]]
+            );
+            let b = (3.75_f64 * 3.75 + 6.5 * 6.5).sqrt();
+            assert!((header.boxl[1] - b).abs() < 1e-14 * b);
+            let gamma = (3.75 / b).acos().to_degrees();
+            assert!((header.angles[2] - gamma).abs() < 1e-12 * gamma);
+        }
+        for entry in [" pbc=\"T T\"", " pbc=\"T T 2\"", " pbc=T"] {
+            let error = read(entry).expect_err(entry).to_string();
+            assert!(
+                error.contains("frame 0: pbc must be three flags"),
+                "{error}"
+            );
+        }
+        std::fs::remove_file(&path).expect("remove XYZ fixture");
     }
 }

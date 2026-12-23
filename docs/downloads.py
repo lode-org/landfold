@@ -4,7 +4,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import re
-from urllib.request import build_opener
+from urllib.request import Request, build_opener
 
 from fetch_figures import SecureRedirect
 
@@ -33,8 +33,12 @@ def verified_bytes(path, digest, *, offline):
     else:
         if offline:
             raise FileNotFoundError(path)
-        url = f"{ORIGIN}/{path.parent.name}/{path.name}"
-        with build_opener(SecureRedirect()).open(url, timeout=60) as response:
+        # The site refuses the default agent of urllib with status 403.
+        request = Request(
+            f"{ORIGIN}/{path.parent.name}/{path.name}",
+            headers={"User-Agent": "landfold-docs"},
+        )
+        with build_opener(SecureRedirect()).open(request, timeout=60) as response:
             data = response.read(MAX_BYTES + 1)
     if len(data) > MAX_BYTES or sha256(data).hexdigest() != digest:
         raise ValueError(f"Invalid release file {path}")

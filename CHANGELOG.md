@@ -1,5 +1,45 @@
 # Changelog
 
+## Unreleased
+
+- Remove the Cargo feature `plot`. It added plotters to the build and no
+  code used it. `landfold fes --svg` draws the quick map, and chemparseplot
+  draws the figures for a page.
+- Put an empty hole of `landfold fes --floor` at the highest free energy of
+  the map. It had the lowest, so an unsampled bin looked like the deepest
+  basin.
+- Compute the descriptors of a structure file with `landfold describe`:
+  SOAP, ACE, Steinhardt order or pair functions from rgdesc, one row per
+  frame for `embed`, `landmarks` and `project`. In Rust,
+  `featurize_con_frames` takes the frames of a file, `featurize_trajectory`
+  takes coordinates and `descriptor_plan` selects a descriptor by its name.
+  The command needs the features `rgdesc` and `readcon`. The
+  [worked example](https://landfold.rgoswami.me/getting-started.html#map-the-frames-of-a-structure-file)
+  bends a water molecule.
+- Keep the cell and the periodic axes of an extended XYZ file. The lattice
+  vectors of a cell with an angle other than 90 degrees were transposed, and
+  `pbc="F F F"` counted as periodic.
+- Keep the complete engine stamp of an eOn run in a provenance record, with
+  the length unit and the frame IDs of its structures.
+  `Provenance::to_eon_artifact` and `Provenance::from_eon_artifact` exchange
+  the record with the `landfoldArtifacts` entries of eOn's `JobResult`.
+  `Provenance` and `EngineCompatibility` have new public fields, so code that
+  builds them field by field must name these.
+- Refuse a provenance record of eOn, rgpot or eindir when its protocol or its
+  objective ABI is not the one of this build. `landfold fes` and the Python
+  `*_result` functions check the record before they read a point.
+- Write the provenance record of a structure file from an eOn run with
+  `landfold provenance`: the SHA-256 digest of the file, its length unit, the
+  frame IDs and the engine stamp in `results.dat`. In Rust, `eon_provenance`
+  returns the record. Both need the feature `readcon`. The
+  [worked example](https://landfold.rgoswami.me/getting-started.html#trace-a-map-to-its-eon-run)
+  follows a small band of platinum.
+- Exchange a result with eOn's `JobResult` from Python. `to_eon_artifact`
+  turns the schema and the provenance of a result into an entry of
+  `landfoldArtifacts`, and `from_eon_artifact` returns both.
+- Fetch the published releases again when `docs/build.py` builds the manual.
+  The download site refuses the default agent of urllib with status 403.
+
 ## [0.4.1](https://github.com/lode-org/landfold/tree/v0.4.1) - 2026-12-19
 
 - Keep Gaussian prototype labels unchanged when a descriptor is expressed

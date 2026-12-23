@@ -12,19 +12,13 @@ fmt = "cargo fmt --all -- --check"
 [dependencies]
 rust = ">=1.89,<2"
 
+# The header of docs/build.py names the packages that build the manual.
 [feature.docs.dependencies]
 python = ">=3.11,<3.15"
-sphinx = ">=8,<9"
-
-[feature.docs.pypi-dependencies]
-pypandoc-binary   = ">=1.15,<2"
-shibuya           = ">=2026.1.9,<2027"
-sphinx-copybutton = ">=0.5.2,<1"
-sphinx-design     = ">=0.8.0,<1"
-sphinx-sitemap    = ">=2.7.0,<3"
+uv     = ">=0.9,<1"
 
 [feature.docs.tasks]
-docs-build = "python docs/build.py --output docs/build"
+docs-build = "uv run --script docs/build.py --output docs/build"
 
 [environments]
 default = { solve-group = "default" }

@@ -1,4 +1,5 @@
-//! landfold CLI: embed, project, landmarks, dist, mds, fes.
+//! landfold CLI: embed, project, landmarks, dist, mds, fes, describe,
+//! provenance.
 //!
 //! `project` is a coarse-then-fine χ grid plus `--refine` steps
 //! (Ceriotti, Tribello, Parrinello, *J. Chem. Theory Comput.* **9**,
@@ -425,6 +426,35 @@ enum Cmd {
         nx: usize,
         #[arg(long, default_value_t = 60)]
         ny: usize,
+    },
+    /// Descriptor table of a structure file, one row per frame, as input for the other commands
+    #[cfg(all(feature = "readcon", feature = "rgdesc"))]
+    Describe {
+        /// CON or CONVEL file, or another trajectory format with the feature readcon-chemfiles
+        #[arg(long)]
+        input: PathBuf,
+        #[arg(
+            long,
+            default_value = "soap",
+            value_parser = clap::builder::PossibleValuesParser::new(landfold::featurize::DESCRIPTORS)
+        )]
+        descriptor: String,
+        /// JSON object with the settings that differ from the defaults of rgdesc
+        #[arg(long, default_value = "{}")]
+        settings: String,
+    },
+    /// Provenance record of a structure file from an eOn run, as input for `fes --provenance-json`
+    #[cfg(feature = "readcon")]
+    Provenance {
+        /// Structure file of the run
+        #[arg(long)]
+        input: PathBuf,
+        /// `results.dat` of the run
+        #[arg(long)]
+        results: PathBuf,
+        /// Name of the run
+        #[arg(long = "run-id")]
+        run_id: String,
     },
 }
 
@@ -1312,6 +1342,23 @@ fn main() -> landfold::Result<()> {
             csv_metadata,
             provenance_json,
         } => {
+            let provenance = if let Some(prov_path) = provenance_json {
+                let raw = std::fs::read_to_string(&prov_path)?;
+                let value: serde_json::Value = serde_json::from_str(&raw).map_err(|e| {
+                    landfold::LandfoldError::Parse(format!(
+                        "invalid JSON in --provenance-json {}: {e}",
+                        prov_path.display()
+                    ))
+                })?;
+                let prov = landfold::Provenance::from_json(&value).map_err(|msg| {
+                    landfold::LandfoldError::Parse(format!("invalid provenance: {msg}"))
+                })?;
+                prov.check_compatible()
+                    .map_err(landfold::LandfoldError::Parse)?;
+                Some(prov)
+            } else {
+                None
+            };
             let set = if let Some(p) = input {
                 read_points(std::io::BufReader::new(std::fs::File::open(p)?), 2, false)?
             } else {
@@ -1337,21 +1384,6 @@ fn main() -> landfold::Result<()> {
             if floor > 0.0 {
                 fes.connected_body(floor)?;
             }
-            let provenance = if let Some(prov_path) = provenance_json {
-                let raw = std::fs::read_to_string(&prov_path)?;
-                let value: serde_json::Value = serde_json::from_str(&raw).map_err(|e| {
-                    landfold::LandfoldError::Parse(format!(
-                        "invalid JSON in --provenance-json {}: {e}",
-                        prov_path.display()
-                    ))
-                })?;
-                let prov = landfold::Provenance::from_json(&value).map_err(|msg| {
-                    landfold::LandfoldError::Parse(format!("invalid provenance: {msg}"))
-                })?;
-                Some(prov)
-            } else {
-                None
-            };
             if let Some(p) = csv {
                 if provenance.is_some() || csv_metadata {
                     let mut body = Vec::new();
@@ -1453,6 +1485,35 @@ fn main() -> landfold::Result<()> {
                     pred.var[i]
                 )?;
             }
+        }
+        #[cfg(all(feature = "readcon", feature = "rgdesc"))]
+        Cmd::Describe {
+            input,
+            descriptor,
+            settings,
+        } => {
+            let settings = serde_json::from_str(&settings)
+                .map_err(|e| landfold::LandfoldError::Parse(format!("--settings: {e}")))?;
+            let plan = landfold::featurize::descriptor_plan(&descriptor, &settings)?;
+            let frames = landfold::read_frames(&input)?;
+            let table = landfold::featurize::featurize_con_frames(plan.as_ref(), &frames)?;
+            let mut out = io::stdout().lock();
+            writeln!(
+                out,
+                "# {descriptor}, {} columns, {}",
+                table.ncols(),
+                plan.schema().params_json
+            )?;
+            write_points(&mut out, &table, None)?;
+        }
+        #[cfg(feature = "readcon")]
+        Cmd::Provenance {
+            input,
+            results,
+            run_id,
+        } => {
+            let record = landfold::eon_provenance(&run_id, &input, &results)?;
+            writeln!(io::stdout().lock(), "{}", record.to_json())?;
         }
     }
     Ok(())

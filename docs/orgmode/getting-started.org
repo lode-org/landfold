@@ -375,8 +375,9 @@ PRL 1989, DOI [[https://doi.org/10.1103/PhysRevLett.63.1195][10.1103/PhysRevLett
 used by the cluster-FES figure class. Bounds default to a 5% pad of
 the data; pass =--xmin --xmax --ymin --ymax= to fix the box
 (course LJ38 map: about =[-15,15]^2=). =--blur= is a separable
-Gaussian of the counts; =--floor= keeps the largest connected body;
-=--fmax= is the colour-scale clip (JCTC 2013 panel uses 2).
+Gaussian of the counts; =--floor= keeps the largest connected body and
+gives an empty bin inside it the highest =F= of the body; =--fmax= is the
+colour-scale clip (JCTC 2013 panel uses 2).
 
 #+begin_src sh
 landfold fes --input colvar.ld --nx 80 --ny 80 --kt 0.168 \
@@ -403,9 +404,144 @@ rgpycrumbs landfold plot-fes --input fes.csv --output fes.png \
     --kt 0.168 --fmax 2 --method grad_imq
 #+end_src
 
-* Trajectory featurization (=rgdesc= feature)
+* Map the frames of a structure file
 
-Enable =--features rgdesc= to build =landfold::featurize= backed by
-=rgdesc-core= 0.1.0, computing periodic or open-boundary SOAP, ACE, pair, and
-Steinhardt feature matrices directly in Rust for DECAF, sketch-map, and PHATE
-embeddings.
+=landfold describe= turns every frame of a structure file into a row of
+descriptor values, and =embed=, =landmarks= and =project= read these rows.
+The command needs two optional features. One adds the descriptors of
+[[https://rgdesc.rgoswami.me/][rgdesc]], the other the file formats of Chemfiles.
+
+#+begin_src sh
+cargo build --locked --release --features readcon-chemfiles,rgdesc --bin landfold
+#+end_src
+
+Open the angle of a water molecule from 90 to 150 degrees with
+[[https://ase-lib.org/][ASE]] and save the 31 frames.
+
+#+begin_src python
+from ase.build import molecule
+from ase.io import write
+
+frames = []
+for degrees in range(90, 151, 2):
+    water = molecule("H2O")
+    water.set_angle(1, 0, 2, degrees)
+    frames.append(water)
+write("water.xyz", frames)
+#+end_src
+
+SOAP with separate channels for hydrogen (1) and oxygen (8) has 390
+columns here. The first line of =soap.hd= repeats this number and all
+settings.
+
+#+begin_src sh
+landfold describe --input water.xyz --settings '{"species_vocab": [1, 8]}' > soap.hd
+landfold embed -D 390 -d 2 < soap.hd > soap.ld
+#+end_src
+
+The 31 points of =soap.ld= follow one curve in the order of the angle.
+Turn or move a molecule before you save it, and its row stays the same.
+
+=--descriptor= selects one of six descriptors.
+
+| Name                  | Values in a row                                    | Source                                 |
+|-----------------------+----------------------------------------------------+----------------------------------------|
+| =soap=                | power spectrum of the neighbour density (default)  | [[https://doi.org/10.1103/PhysRevB.87.184115][Bartók, Kondor and Csányi, 2013]]        |
+| =ace=                 | products of three terms of the neighbour density   | [[https://doi.org/10.1103/PhysRevB.99.014104][Drautz, 2019]]                           |
+| =steinhardt=          | bond order parameters Q4 and Q6                    | [[https://doi.org/10.1103/PhysRevB.28.784][Steinhardt, Nelson and Ronchetti, 1983]] |
+| =inverse-distance=    | 1/r of every pair                                  |                                        |
+| =morse-pair=          | Morse function of every pair distance              |                                        |
+| =pair-angular-chiral= | spectra of distances and angles, one chiral moment |                                        |
+
+=inverse-distance= and =morse-pair= have a column for each pair of atoms,
+in the order of the atom IDs. All frames then need the same atoms.
+=--settings= is a JSON object with the fields that differ from the
+defaults, and a wrong name lists the known ones. Give =cutoff= in the
+length unit of the file. The next example uses 1.4 σ for the two LJ38
+reference structures and averages over their atoms.
+
+#+begin_src sh
+for name in fcc ico; do
+    landfold describe --input examples/cosmo-lj38/lj38_$name.xyz --descriptor steinhardt \
+        --settings '{"cutoff": 1.4, "aggregation": "SystemMean"}'
+done
+#+end_src
+
+Q4 and Q6 are 0.197 and 0.579 for the truncated octahedron. They are 0.159
+and 0.531 for the icosahedral structure. A perfect fcc crystal has 0.191
+and 0.575.
+
+Every frame brings its own species, cell and periodic axes. The same table
+is available in Rust.
+
+#+begin_src rust
+use landfold::featurize::rgdesc_core::{SoapConfig, SoapDescriptor};
+use landfold::featurize::featurize_con_frames;
+use landfold::{DecafOptions, decaf_from_descriptors, read_frames};
+
+let frames = read_frames("water.xyz".as_ref())?;
+let settings = SoapConfig { species_vocab: vec![1, 8], ..Default::default() };
+let plan = SoapDescriptor::new(settings).expect("valid SOAP settings");
+let table = featurize_con_frames(&plan, &frames)?;
+let classes = decaf_from_descriptors(table.view(), &DecafOptions::default())?;
+#+end_src
+
+=featurize_trajectory= takes coordinates that do not come from a file.
+
+* Trace a map to its eOn run
+
+=landfold provenance= writes a record of a structure file that
+[[https://eondocs.org/][eOn]] made. The record has the SHA-256 digest of the file, its length unit
+and the IDs of its frames. It also has the stamp that the eOn client left in
+=results.dat=. A small band of platinum is in the repository.
+
+#+begin_src sh
+cargo build --locked --release --features readcon,rgdesc --bin landfold
+band=tests/goldens/eon_neb
+landfold provenance --input $band/neb.con --results $band/results.dat \
+    --run-id pt-band > record.json
+landfold describe --input $band/neb.con --descriptor inverse-distance > band.hd
+#+end_src
+
+The seven images have the IDs 0 to 6, and their lengths are in angstrom.
+The client was built from commit =64774a7b= and took the forces from
+=morse_pt= in rgpot 3.7.0.
+
+The stamp is complete when [[https://eondocs.org/user_guide/optimizer.html][rgmin runs the optimizer]]. Set
+=opt_backend = rgmin= for the run, with a client whose =--features= list
+has =rgmin minimizers: enabled=.
+
+The =*_result= functions of the Python package keep the record with their
+result. eOn lists such results in the field =landfoldArtifacts= of its
+=JobResult=, and =to_eon_artifact= writes an entry of this list.
+
+#+begin_src python
+import json
+from pathlib import Path
+
+import landfold
+import numpy as np
+
+record = json.loads(Path("record.json").read_text())
+band = np.loadtxt("band.hd")
+result = landfold.embed_euclid_result(band, metadata={"provenance": record})
+entry = landfold.to_eon_artifact(result["schema"], result["metadata"]["provenance"])
+schema, source = landfold.from_eon_artifact(entry)
+#+end_src
+
+=landfold fes --provenance-json record.json= writes the record of a sampling
+run into the header of its CSV file, and Rust reads it from there.
+
+#+begin_src rust
+use landfold::{Provenance, parse_fes_csv_header};
+
+let map = parse_fes_csv_header(&std::fs::read_to_string("fes.csv")?)?;
+let record = map.provenance.expect("the map has a record");
+let entry = record.to_eon_artifact(&map.schema.expect("the map has a schema"))?;
+let (schema, source) = Provenance::from_eon_artifact(&entry)?;
+#+end_src
+
+Landfold knows protocol 1 of eOn, rgpot and eindir. An objective of rgpot
+or eindir also needs the ABI of the eindir release that this build links.
+A record that does not fit is an error, before Landfold reads a structure
+or a point.

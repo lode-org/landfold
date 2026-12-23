@@ -61,20 +61,22 @@ high-dimensional molecular data (Ceriotti, Tribello, Parrinello,
 
 * Tools
 
-| Subcommand  | Role                                                                                                    |
-|-------------+---------------------------------------------------------------------------------------------------------|
-| =embed=     | Torgerson MDS init + Polak-Ribiere CG (=Solver::Standard=), =--stoch=, =--anneal=, =--replica=, =--highs= |
-| =project=   | coarse then fine χ grid + =--refine= (JCTC 2013)                                                        |
-| =landmarks= | Gonzalez farthest-point selection; =--voronoi= masses                                                   |
-| =dist=      | high- and low-dimensional pairwise distances and histograms                                             |
-| =mds=       | classical Torgerson MDS; =--distances= dumps sign-invariant pairwise distances                          |
-| =fes=       | occupancy free-energy surface =F = -ln(ρ/ρ_max)= CSV/SVG + integer CN histogram                         |
+| Subcommand   | Role                                                                                                    |
+|--------------+---------------------------------------------------------------------------------------------------------|
+| =embed=      | Torgerson MDS init + Polak-Ribiere CG (=Solver::Standard=), =--stoch=, =--anneal=, =--replica=, =--highs= |
+| =project=    | coarse then fine χ grid + =--refine= (JCTC 2013)                                                        |
+| =landmarks=  | Gonzalez farthest-point selection; =--voronoi= masses                                                   |
+| =dist=       | high- and low-dimensional pairwise distances and histograms                                             |
+| =mds=        | classical Torgerson MDS; =--distances= dumps sign-invariant pairwise distances                          |
+| =fes=        | occupancy free-energy surface =F = -ln(ρ/ρ_max)= CSV/SVG + integer CN histogram                         |
+| =describe=   | descriptors of the frames of a structure file (features =readcon= and =rgdesc=)                         |
+| =provenance= | record of a structure file from an eOn run, for the header of a map (feature =readcon=)                |
 
 * Installation and optional features
 
 From a checkout, build the executable with ~cargo build --locked --release~.
-Cargo features include =parallel=, =python=, =plot=, =highs=, =readcon=,
-=readcon-chemfiles= and =hdf5=.
+Cargo features include =parallel=, =python=, =highs=, =readcon=,
+=readcon-chemfiles=, =hdf5= and =rgdesc=.
 
 For Python, [[file:getting-started.org][build the wheel with uv and maturin]]. It requires Python 3.10
 or newer and NumPy 2. Add the =chemparseplot= extra to the wheel
