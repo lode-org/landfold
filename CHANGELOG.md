@@ -19,6 +19,12 @@
 - Keep the cell and the periodic axes of an extended XYZ file. The lattice
   vectors of a cell with an angle other than 90 degrees were transposed, and
   `pbc="F F F"` counted as periodic.
+- Keep the complete engine stamp of an eOn run in a provenance record, with
+  the length unit and the frame IDs of its structures.
+  `Provenance::to_eon_artifact` and `Provenance::from_eon_artifact` exchange
+  the record with the `landfoldArtifacts` entries of eOn's `JobResult`.
+  `Provenance` and `EngineCompatibility` have new public fields, so code that
+  builds them field by field must name these.
 
 ## [0.4.1](https://github.com/lode-org/landfold/tree/v0.4.1) - 2026-12-19
 
