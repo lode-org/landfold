@@ -290,9 +290,9 @@ The optional `readcon` feature reads canonical CON/CONVEL files through
 headers, units, atom IDs, and optional sections:
 
 ```
-cargo add landfold --features readcon
-cargo add landfold --features readcon-chemfiles
-cargo add landfold --features hdf5
+cargo add --git https://github.com/lode-org/landfold landfold --features readcon
+cargo add --git https://github.com/lode-org/landfold landfold --features readcon-chemfiles
+cargo add --git https://github.com/lode-org/landfold landfold --features hdf5
 ```
 
 `readcon-chemfiles` adds foreign trajectory ingress through readcon's
