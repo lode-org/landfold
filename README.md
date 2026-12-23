@@ -15,8 +15,8 @@ the sample density varies across the occupied cells.
 or [download the plates](https://huggingface.co/datasets/HaoZeke/plot-docs/tree/8b9739e6946cd01ffa137db6d5064d98d557aee0/atlas).
 The film compares both structures on the same length scale.
 
-[Download the Linux CLI or CPython 3.12 wheel](https://landfold.rgoswami.me/downloads/v0.4.1/)
-or build from source with Rust 1.89 or newer. The
+[Download the Linux CLI or CPython 3.12 wheel of version 0.4.1](https://landfold.rgoswami.me/downloads/v0.4.1/)
+or build the current version from source with Rust 1.89 or newer. The
 [distance example](https://landfold.rgoswami.me/getting-started.html)
 checks the same geometry across 400 orders of magnitude with
 [rgsafemath](https://rgsafemath.rgoswami.me/).

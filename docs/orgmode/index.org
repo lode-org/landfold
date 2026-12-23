@@ -19,7 +19,7 @@ map and colour it by the measured probability of reaching B first.
 
 #+end_export
 
-[[https://landfold.rgoswami.me/downloads/v0.4.1/][Get Landfold for Linux]]. [[file:getting-started.org][Reproduce the map]] and [[file:spec.org][compare it with occupancy]].
+[[https://landfold.rgoswami.me/downloads/v0.4.1/][Get Landfold 0.4.1 for Linux]]. [[file:getting-started.org][Reproduce the map]] and [[file:spec.org][compare it with occupancy]].
 The [[https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/8b9739e6946cd01ffa137db6d5064d98d557aee0/atlas/molecular-landscapes.mp4#t=7.5,22.5][LJ38 sequence]] starts with the two packings on the same length
 scale. The following projection shows the individual committors.
 [[https://odysee.com/@rgvids/molecular-landscapes][Watch the full film on Odysee]].

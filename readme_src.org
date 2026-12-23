@@ -12,8 +12,8 @@ randomised pair search, Gram-matrix Euclidean distances.
 #+ATTR_HTML: :alt landfold :width 360
 [[file:branding/logo/landfold-logo-light.svg]]
 
-[[https://landfold.rgoswami.me/downloads/v0.4.1/][Download the Linux CLI or CPython 3.12 wheel]] or build from source with
-Rust 1.89 or newer. The [[https://landfold.rgoswami.me/getting-started.html][distance example]] checks the same geometry across
+[[https://landfold.rgoswami.me/downloads/v0.4.1/][Download the Linux CLI or CPython 3.12 wheel of version 0.4.1]] or build
+the current version from source with Rust 1.89 or newer. The [[https://landfold.rgoswami.me/getting-started.html][distance example]] checks the same geometry across
 400 orders of magnitude with [[https://rgsafemath.rgoswami.me/][rgsafemath]].
 
 * Where does the map extrapolate?
@@ -60,7 +60,7 @@ figures use =plot.landfold.plot_fes= via =rgpycrumbs landfold plot-fes=.
 =--features python= binds =embed_euclid=, =project_euclid=,
 =farthest_euclid=, and =fes_xy=. pyo3/numpy stay on 0.29 so the graph
 shares one major with dlpk 0.4.1. dlpk's =pyo3= feature stays off.
-Install the =chemparseplot= extra on the [[https://landfold.rgoswami.me/downloads/v0.4.1/][downloaded wheel]].
+Install the =chemparseplot= extra on the [[https://landfold.rgoswami.me/downloads/v0.4.1/][downloaded wheel of version 0.4.1]].
 The [[https://landfold.rgoswami.me/getting-started.html][installation example]] also covers a source build.
 
 * License

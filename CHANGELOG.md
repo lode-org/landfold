@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## [0.5.0](https://github.com/lode-org/landfold/tree/v0.5.0) - 2026-12-23
 
 - Remove the Cargo feature `plot`. It added plotters to the build and no
   code used it. `landfold fes --svg` draws the quick map, and chemparseplot

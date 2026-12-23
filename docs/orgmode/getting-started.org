@@ -6,10 +6,11 @@
 
 * Install
 
-[[https://landfold.rgoswami.me/downloads/v0.4.1/][Download the Linux command line program or the CPython 3.12 wheel]].
+[[https://landfold.rgoswami.me/downloads/v0.4.1/][Download the Linux command line program or the CPython 3.12 wheel of version 0.4.1]].
 The download page includes the checksums and the installation commands.
 
-For a source build, use Rust 1.89 or newer from the repository root.
+For the current version, build from source with Rust 1.89 or newer in the
+repository root.
 
 #+begin_src sh
 cargo test --locked --release
