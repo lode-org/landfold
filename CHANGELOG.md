@@ -37,6 +37,8 @@
 - Exchange a result with eOn's `JobResult` from Python. `to_eon_artifact`
   turns the schema and the provenance of a result into an entry of
   `landfoldArtifacts`, and `from_eon_artifact` returns both.
+- Fetch the published releases again when `docs/build.py` builds the manual.
+  The download site refuses the default agent of urllib with status 403.
 
 ## [0.4.1](https://github.com/lode-org/landfold/tree/v0.4.1) - 2026-12-19
 
