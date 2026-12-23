@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+- Take readcon-core 0.27.2 from crates.io instead of its tag on GitHub. The
+  source is the same.
+- Compute the descriptors with rgdesc-core 0.4. `featurize::rgdesc_core`
+  re-exports this version, so code that builds its own plans moves to it. A
+  `CellSpec` with a negative diagonal entry now finds all its neighbours.
+- Minimize the stress with rgmin from crates.io, the successor of
+  xtsci-optimize. `Solver::Xtsci` is now `Solver::Rgmin` and
+  `cg::minimize_xtsci` is `cg::minimize_rgmin`. Both take an
+  `rgmin::Method`. The minimizer needs fewer steps and ends at another point
+  within its tolerance: for 200 landmarks of LJ38 the stress is 0.0150839
+  instead of 0.0150833, and a landmark moves by at most 0.11 in a map 18
+  wide. With `tol = 1e-9` in `CgOpts` both give 0.0150812.
+- Take eindir-core 0.6.0 from crates.io instead of a later commit on GitHub.
+  Its objectives have layout 1, like those of rgpot 3.8 and rgmin, so
+  landfold accepts the provenance records of these libraries. The later
+  commit has layout 3. `EINDIR_REVISION` names the commit of the release.
+
 ## [0.5.0](https://github.com/lode-org/landfold/tree/v0.5.0) - 2026-12-23
 
 - Remove the Cargo feature `plot`. It added plotters to the build and no

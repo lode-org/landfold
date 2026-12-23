@@ -24,8 +24,8 @@ pub enum Solver {
     /// Bound-constrained sequential LP via HiGHS. Extra arm.
     #[cfg(feature = "highs")]
     Highs(crate::highs_slp::HighsOpts),
-    /// xtsci-optimize (L-BFGS, BFGS, SR1, Adam, other NLCG). Extra arm.
-    Xtsci(xtsci_optimize::Method),
+    /// Any rgmin method (L-BFGS, BFGS, SR1, Adam, other NLCG). Extra arm.
+    Rgmin(rgmin::Method),
 }
 
 #[derive(Clone, Debug)]
@@ -385,8 +385,8 @@ fn run_solver(
         Solver::Replica(ro) => minimize_replica(stress, packed, opts.lowdim, ro, cg),
         #[cfg(feature = "highs")]
         Solver::Highs(ho) => crate::highs_slp::minimize_highs(stress, packed, opts.lowdim, ho),
-        Solver::Xtsci(method) => {
-            crate::cg::minimize_xtsci(stress, packed, opts.lowdim, cg, method.clone())
+        Solver::Rgmin(method) => {
+            crate::cg::minimize_rgmin(stress, packed, opts.lowdim, cg, method.clone())
         }
     }
 }

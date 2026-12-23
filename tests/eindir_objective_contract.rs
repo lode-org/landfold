@@ -4,7 +4,7 @@ use landfold::{ChiObjective, Stress, Transfer, pairwise_euclid};
 use ndarray::array;
 
 #[test]
-fn xtsci_consumes_landfold_objective_with_rgpot_provenance() {
+fn rgmin_consumes_landfold_objective_with_rgpot_provenance() {
     let points = array![[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]];
     let distances = pairwise_euclid(points.view()).expect("finite source distances");
     let stress = Stress::new(
@@ -24,36 +24,38 @@ fn xtsci_consumes_landfold_objective_with_rgpot_provenance() {
         "rgpot.potentials",
         1,
         0,
-        3,
+        1,
         1,
         0,
-        "091c6f7d6ea70821c3374152481fb9500e799af2",
+        landfold::EINDIR_REVISION,
     )
     .expect("valid rgpot provenance");
     let initial = ndarray::Array1::from_iter(points.iter().copied());
-    let report = xtsci_optimize::minimize_method(
+    let report = rgmin::minimize_method(
         &objective,
         initial,
-        &xtsci_optimize::Control {
-            maxiter: 40,
-            gtol: 1e-10,
-            istep: 0.1,
-            maxmove: None,
-        },
-        xtsci_optimize::Method::lbfgs(),
-        xtsci_optimize::LineSearch::Brent {
-            maxiter: 40,
-            tol: 1e-12,
-        },
+        &rgmin::Control::default()
+            .with_maxiter(40)
+            .with_gtol(1e-10)
+            .with_istep(0.1)
+            .with_maxmove(f64::INFINITY),
+        rgmin::Method::lbfgs(),
+        rgmin::LineSearch::brent(40, 1e-12),
     )
-    .expect("xtsci should consume the eindir objective contract");
+    .expect("rgmin should consume the eindir objective contract");
 
     assert_eq!(Objective::dim(&objective), 6);
     assert!(report.value.is_finite());
     assert!(report.value < 1e-10);
     assert_eq!(provenance.engine_id, "rgpot");
-    assert_eq!(
-        provenance.eindir_revision.as_deref(),
-        Some("091c6f7d6ea70821c3374152481fb9500e799af2")
+    assert_eq!(provenance.check_compatible(), Ok(()));
+}
+
+#[test]
+fn the_build_knows_the_commit_of_the_locked_eindir() {
+    let revision = landfold::EINDIR_REVISION;
+    assert!(
+        revision.len() == 40 && revision.bytes().all(|byte| byte.is_ascii_hexdigit()),
+        "{revision}: EINDIR_RELEASES in build.rs lacks the version in Cargo.lock"
     );
 }

@@ -35,9 +35,4 @@ highlight = "all"
 unknown-registry = "deny"
 unknown-git = "deny"
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
-# Cargo.toml pins each of these to a commit or a tag.
-allow-git = [
-    "https://github.com/HaoZeke/eindir.git",
-    "https://github.com/HaoZeke/xtsci-optimize.git",
-    "https://github.com/lode-org/readcon-core.git",
-]
+allow-git = []

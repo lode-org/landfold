@@ -1,7 +1,7 @@
 //! χ as an eindir `Objective` + `Gradient`.
 //!
 //! The kernel stays in [`crate::stress::Stress`]. This type is the typed
-//! `S -> R` handle that eindir consumers (and the xtsci-optimize port)
+//! `S -> R` handle that eindir consumers (and the minimizers of rgmin)
 //! already know how to take. Solvers must not grow a second oracle shape.
 
 use eindir_core::{Bounds, DifferentiableObjective, Gradient, Objective};
@@ -140,20 +140,16 @@ mod tests {
         let obj = ChiObjective::new(&s, 2);
         let mut start = coords.clone();
         start[0] += 0.3;
-        let report = xtsci_optimize::minimize_method(
+        let report = rgmin::minimize_method(
             &obj,
             start,
-            &xtsci_optimize::Control {
-                maxiter: 80,
-                gtol: 1e-10,
-                istep: 0.1,
-                maxmove: None,
-            },
-            xtsci_optimize::Method::lbfgs(),
-            xtsci_optimize::LineSearch::Brent {
-                maxiter: 40,
-                tol: 1e-12,
-            },
+            &rgmin::Control::default()
+                .with_maxiter(80)
+                .with_gtol(1e-10)
+                .with_istep(0.1)
+                .with_maxmove(f64::INFINITY),
+            rgmin::Method::lbfgs(),
+            rgmin::LineSearch::brent(40, 1e-12),
         )
         .unwrap();
         assert!(

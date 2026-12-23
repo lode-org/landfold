@@ -471,7 +471,8 @@ checksum = "e1d926b4d407d372f141f93bb444696142c29d32962ccbd3531117cf3aa0bfa9"
 [[package]]
 name = "eindir-core"
 version = "0.6.0"
-source = "git+https://github.com/HaoZeke/eindir.git?rev=091c6f7d6ea70821c3374152481fb9500e799af2#091c6f7d6ea70821c3374152481fb9500e799af2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e330e3abad9c1a597b144d40eb4b07ab3511d79f7d2cdbbcb37a44662f974db0"
 dependencies = [
  "cbindgen",
  "dlpk 0.1.5",
@@ -1008,11 +1009,11 @@ dependencies = [
  "rayon",
  "readcon-core",
  "rgdesc-core",
- "rgsafemath-core",
+ "rgmin",
+ "rgsafemath-core 0.11.0",
  "serde_json",
  "sha2",
  "thiserror 2.0.21",
- "xtsci-optimize",
 ]
 
 [[package]]
@@ -1049,9 +1050,9 @@ dependencies = [
 
 [[package]]
 name = "linkcell"
-version = "0.4.2"
+version = "0.8.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7d37b50d4e1643620f68f9f37c8a55a444a44ca4166b87b86959bfb300aca463"
+checksum = "a4bba0da44cc2cc7cc46cd56bd1de89434d286d876739f9af37a133d6db1eda8"
 dependencies = [
  "cc",
  "minimage",
@@ -1111,9 +1112,9 @@ checksum = "7964688f2711cfbc228d8a5b50096323533bf6fc7a0e736020bc4ce64f639757"
 
 [[package]]
 name = "minimage"
-version = "0.2.3"
+version = "0.3.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1d618b9714c2b6d2a72601fe8895134c44db19d5f0ba59958449d92257a0c9f4"
+checksum = "162c3a0a2d8af363a62c54afbf4c8e3fe581ca3487f8d41e320c6271d6613401"
 
 [[package]]
 name = "minimal-lexical"
@@ -1129,6 +1130,27 @@ checksum = "b63fbc4a50860e98e7b2aa7804ded1db5cbc3aff9193adaff57a6931bf7c4b4c"
 dependencies = [
  "adler2",
  "simd-adler32",
+]
+
+[[package]]
+name = "multiversion"
+version = "0.9.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b4ca4bea16ffc3f443cf7d866912118196bfef4c6a1556ca00f9f9b00bb43f7c"
+dependencies = [
+ "multiversion-macros",
+]
+
+[[package]]
+name = "multiversion-macros"
+version = "0.9.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5e521b4032cf166c0d10a5d8598abd9858696612b9e2a4576ef97c7af4626bd6"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "rustversion",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -1676,7 +1698,8 @@ dependencies = [
 [[package]]
 name = "readcon-core"
 version = "0.27.2"
-source = "git+https://github.com/lode-org/readcon-core.git?tag=v0.27.2#6c9adc21c546baef7029133c1e885099557ede15"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3719496fee85324a7ee066e89f0a361e11dc59a0c1248c71254bf16999ec6840"
 dependencies = [
  "cc",
  "chemfiles",
@@ -1743,20 +1766,45 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "rgdesc-core"
-version = "0.1.1"
+version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "144324e976c051c38155e401e2e203c7ac140a8aa597176752d8d1fb21e7d548"
+checksum = "ef889650761d7301887d3e85c89c56d4ee193745152a74bfe504a9e7f20219c0"
 dependencies = [
  "faer",
  "libm",
  "linkcell",
  "minimage",
  "ndarray",
+ "rgsafemath-core 0.11.0",
  "serde",
  "serde_json",
  "sha2",
  "thiserror 2.0.21",
 ]
+
+[[package]]
+name = "rgmin"
+version = "1.8.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d184af25d700b43bdf21fe0ac78ca3cb80a6b2b140f3dc7011dc714fc1c5ec88"
+dependencies = [
+ "dlpk 0.1.5",
+ "eindir-core",
+ "highs",
+ "highs-sys",
+ "libm",
+ "multiversion",
+ "ndarray",
+ "rand",
+ "rgsafemath-core 0.10.1",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "rgsafemath-core"
+version = "0.10.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "adaa1cf73a31e31035582646a96f2a1d1d6a71975c2aca62eb8f4d606b1bae0c"
 
 [[package]]
 name = "rgsafemath-core"
@@ -2290,21 +2338,6 @@ name = "wit-bindgen"
 version = "0.57.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1ebf944e87a7c253233ad6766e082e3cd714b5d03812acc24c318f549614536e"
-
-[[package]]
-name = "xtsci-optimize"
-version = "0.1.0"
-source = "git+https://github.com/HaoZeke/xtsci-optimize.git?rev=d7849538b85fa25a1118f9a22c379e311cb26a3c#d7849538b85fa25a1118f9a22c379e311cb26a3c"
-dependencies = [
- "cbindgen",
- "dlpk 0.1.5",
- "eindir-core",
- "highs",
- "highs-sys",
- "ndarray",
- "rand",
- "thiserror 2.0.21",
-]
 
 [[package]]
 name = "zerocopy"

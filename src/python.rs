@@ -390,10 +390,7 @@ fn solvers() -> Vec<(String, String)> {
             "standard".into(),
             "full-pair Polak-Ribiere CG (published Ceriotti path)".into(),
         ),
-        (
-            "lbfgs".into(),
-            "xtsci-optimize L-BFGS, same ChiObjective".into(),
-        ),
+        ("lbfgs".into(), "rgmin L-BFGS, same ChiObjective".into()),
         (
             "highs".into(),
             "L-BFGS two-loop projected by HiGHS (--features highs)".into(),

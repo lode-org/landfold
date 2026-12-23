@@ -379,14 +379,14 @@ fn cli_refuses_an_incompatible_producer_before_it_reads_the_points() {
     let record = dir.join("record.json");
     let mut newer_protocol = sample_provenance();
     newer_protocol.protocol_major = 2;
-    let mut older_layout = sample_provenance();
-    older_layout.protocol_family = "eindir.objective".into();
-    older_layout.abi_layout_revision = 1;
+    let mut other_layout = sample_provenance();
+    other_layout.protocol_family = "eindir.objective".into();
+    other_layout.abi_layout_revision = 99;
     for (producer, reason) in [
         (newer_protocol, "eon.objective artifact: protocol 2"),
         (
-            older_layout,
-            "eindir.objective artifact: eindir objective layout 1",
+            other_layout,
+            "eindir.objective artifact: eindir objective layout 99",
         ),
     ] {
         std::fs::write(&record, provenance_json(&producer)).unwrap();

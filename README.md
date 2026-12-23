@@ -194,7 +194,7 @@ SKETCHMAP_PROTEIN=/path/to/sketchmap/examples/protein \
 scripts/ceriotti_public_bench.sh
 ```
 
-It reports stress and wall time for the standard, xtsci L-BFGS, and HiGHS
+It reports stress and wall time for the standard, rgmin L-BFGS, and HiGHS
 arms, including a published-map polish with an explicit trust radius.
 
 ## DECAF
@@ -279,9 +279,9 @@ cargo tree -e features --features python
 ```
 
 `landfold --help` records the pin. The CLI itself does not link pyo3.
-Python builds expose `landfold.eindir_revision`, discovered from the sibling
-Git checkout or overridden with `LANDFOLD_EINDIR_REVISION`; the HDF5 bridge
-copies it into provenance when the value is an exact commit revision.
+Python builds expose `landfold.eindir_revision`, the commit of the
+`eindir-core` release in `Cargo.lock`. `LANDFOLD_EINDIR_REVISION` sets another
+one at build time. The HDF5 bridge copies the value into provenance.
 
 ## readcon and chemparseplot
 

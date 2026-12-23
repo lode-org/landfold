@@ -50,8 +50,8 @@ def test_results_keep_the_record_of_a_supported_producer(result) -> None:
     [
         ({"protocol_major": 2}, "eon.objective artifact: protocol 2"),
         (
-            {"protocol_family": "eindir.objective", "abi_layout_revision": 1},
-            "eindir.objective artifact: eindir objective layout 1",
+            {"protocol_family": "eindir.objective", "abi_layout_revision": 99},
+            "eindir.objective artifact: eindir objective layout 99",
         ),
         ({"schema": "landfold.provenance.v2"}, "landfold.provenance.v2"),
         ({"schema": ""}, "expected provenance schema"),
