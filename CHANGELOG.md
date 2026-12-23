@@ -39,6 +39,10 @@
   `landfoldArtifacts`, and `from_eon_artifact` returns both.
 - Fetch the published releases again when `docs/build.py` builds the manual.
   The download site refuses the default agent of urllib with status 403.
+- Read HDF5 files with hdf5-metno 0.15.5. With 0.14.1 a crafted file could
+  overwrite the stack of the program that reads it
+  ([RUSTSEC-2026-0719](https://rustsec.org/advisories/RUSTSEC-2026-0719)).
+  Only builds with the feature `hdf5` are affected.
 - Use rgsafemath-core 0.11. The LJ38 example writes the same landmarks, map,
   projections and free energies as with 0.9, byte for byte.
 
