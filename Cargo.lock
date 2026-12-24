@@ -1776,9 +1776,9 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "rgdesc-core"
-version = "0.4.0"
+version = "0.4.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ef889650761d7301887d3e85c89c56d4ee193745152a74bfe504a9e7f20219c0"
+checksum = "53b746aa3edcf7bbba6fca837ec0b0683df26736312505bb06764a63e87c49b6"
 dependencies = [
  "faer",
  "libm",

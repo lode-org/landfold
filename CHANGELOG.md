@@ -11,7 +11,9 @@
   lattice vector is open, also where the entry calls it periodic.
 - Compute the descriptors with rgdesc-core 0.4. `featurize::rgdesc_core`
   re-exports this version, so code that builds its own plans moves to it. A
-  `CellSpec` with a negative diagonal entry now finds all its neighbours.
+  `CellSpec` with a negative diagonal entry now finds all its neighbours. The
+  chiral moment of `pair-angular-chiral` sums over all neighbours of an atom;
+  it stopped after eight, and which eight depended on the order of the atoms.
 - Minimize the stress with rgmin from crates.io, the successor of
   xtsci-optimize. `Solver::Xtsci` is now `Solver::Rgmin` and
   `cg::minimize_xtsci` is `cg::minimize_rgmin`. Both take an
