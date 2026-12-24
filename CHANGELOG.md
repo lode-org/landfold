@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## [0.6.0](https://github.com/lode-org/landfold/tree/v0.6.0) - 2026-12-23
 
 - Exit 0 and print nothing when a result written to the standard output meets
   a closed pipe. A full disk and every other write error are still printed
