@@ -5,8 +5,10 @@
 - Exit 0 and print nothing when a result written to the standard output meets
   a closed pipe. A full disk and every other write error are still printed
   and still exit nonzero.
-- Take readcon-core 0.27.2 from crates.io instead of its tag on GitHub. The
-  source is the same.
+- Read structures with readcon-core 0.27.3 from crates.io instead of 0.27.2
+  from GitHub. One flag in the `pbc` entry of an extended XYZ file, as in
+  `pbc=T`, counts for all three axes; it was refused. An axis without a
+  lattice vector is open, also where the entry calls it periodic.
 - Compute the descriptors with rgdesc-core 0.4. `featurize::rgdesc_core`
   re-exports this version, so code that builds its own plans moves to it. A
   `CellSpec` with a negative diagonal entry now finds all its neighbours.

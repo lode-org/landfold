@@ -10,8 +10,6 @@ use ndarray::Array2;
 #[cfg(feature = "readcon-chemfiles")]
 use readcon_core::chemfiles_import::CHEMFILES_EXTRA_PREFIX;
 use readcon_core::types::ConFrame;
-#[cfg(feature = "readcon-chemfiles")]
-use readcon_core::types::FrameHeader;
 use sha2::{Digest, Sha256};
 
 use crate::trajectory::FrameBatch;
@@ -200,46 +198,41 @@ pub fn eon_provenance(run_id: &str, structures: &Path, results: &Path) -> Result
 /// conversion layer.
 ///
 /// The header of each frame has the lattice vectors of the file and, for an
-/// extended XYZ file with a `pbc` entry, its periodic axes.
+/// extended XYZ file with a `pbc` entry, its periodic axes. An axis without a
+/// lattice vector is open. An entry that is neither one flag nor three is an
+/// error.
 #[cfg(feature = "readcon-chemfiles")]
 pub fn read_trajectory_frames(path: &Path) -> Result<Vec<ConFrame>> {
-    let mut frames = readcon_core::chemfiles_import::con_frames_from_trajectory_path(path)
+    let frames = readcon_core::chemfiles_import::con_frames_from_trajectory_path(path)
         .map_err(|error| LandfoldError::Parse(error.to_string()))?;
-    for (index, frame) in frames.iter_mut().enumerate() {
-        restore_cell(&mut frame.header)
-            .map_err(|error| LandfoldError::Parse(format!("frame {index}: {error}")))?;
+    // readcon-core keeps an entry here that it could not apply to every axis.
+    let key = format!("{CHEMFILES_EXTRA_PREFIX}pbc");
+    for (index, frame) in frames.iter().enumerate() {
+        if let Some(entry) = frame.header.metadata.get(&key)
+            && !is_flags(entry)
+        {
+            return Err(LandfoldError::Parse(format!(
+                "frame {index}: pbc must be three flags or one, T or F, got {entry}"
+            )));
+        }
     }
     Ok(frames)
 }
 
-/// The cell matrix of chemfiles has the lattice vectors in its columns.
-/// readcon-core 0.27.2 stores it row by row, marks every axis of a cell as
-/// periodic and keeps the `pbc` entry as a text.
+/// Whether readcon-core reads the entry as one flag for all axes or one for each.
 #[cfg(feature = "readcon-chemfiles")]
-fn restore_cell(header: &mut FrameHeader) -> std::result::Result<(), String> {
-    if let Some(columns) = header.lattice_vectors() {
-        let vectors = [0, 1, 2].map(|vector| [0, 1, 2].map(|axis| columns[axis][vector]));
-        header
-            .set_lattice_vectors(vectors)
-            .map_err(|error| error.to_string())?;
-    }
-    let key = format!("{CHEMFILES_EXTRA_PREFIX}pbc");
-    if let Some(entry) = header.metadata.get(&key) {
-        let flags: Option<Vec<bool>> = entry.as_str().and_then(|text| {
-            text.split_whitespace()
-                .map(|flag| match flag.to_ascii_lowercase().as_str() {
-                    "t" | "true" => Some(true),
-                    "f" | "false" => Some(false),
-                    _ => None,
-                })
-                .collect()
-        });
-        let periodic = flags
-            .and_then(|flags| <[bool; 3]>::try_from(flags).ok())
-            .ok_or_else(|| format!("pbc must be three flags T or F, got {entry}"))?;
-        header.set_pbc(periodic);
-    }
-    Ok(())
+fn is_flags(entry: &serde_json::Value) -> bool {
+    const FLAGS: [&str; 12] = [
+        "T", "t", "1", "true", "True", "TRUE", "F", "f", "0", "false", "False", "FALSE",
+    ];
+    let Some(text) = entry.as_str() else {
+        return entry.is_boolean();
+    };
+    let flags: Vec<&str> = text
+        .split(|c: char| c.is_whitespace() || ",[]".contains(c))
+        .filter(|flag| !flag.is_empty())
+        .collect();
+    matches!(flags.len(), 1 | 3) && flags.iter().all(|flag| FLAGS.contains(flag))
 }
 
 /// Read a chemfiles-supported trajectory and return validated coordinates.
@@ -427,19 +420,23 @@ mod tests {
     #[test]
     fn an_extended_xyz_frame_keeps_its_cell_and_its_periodic_axes() {
         let path = std::env::temp_dir().join(format!("landfold-pbc-{}.xyz", std::process::id()));
-        let read = |entry: &str| {
-            let xyz = format!(
-                "1\nLattice=\"7.5 0.0 0.0 3.75 6.5 0.0 0.5 -0.25 8.0\" \
-                 Properties=species:S:1:pos:R:3{entry}\nCu 1 2 3\n"
-            );
-            std::fs::write(&path, xyz).expect("write XYZ fixture");
+        let read_line = |line: String| {
+            std::fs::write(&path, format!("1\n{line}\nCu 1 2 3\n")).expect("write XYZ fixture");
             read_trajectory_frames(&path)
+        };
+        let read = |entry: &str| {
+            read_line(format!(
+                "Lattice=\"7.5 0.0 0.0 3.75 6.5 0.0 0.5 -0.25 8.0\" \
+                 Properties=species:S:1:pos:R:3{entry}"
+            ))
         };
         for (entry, periodic) in [
             ("", [true, true, true]),
             (" pbc=\"T T F\"", [true, true, false]),
             (" pbc=\"F F F\"", [false, false, false]),
             (" pbc=\"False TRUE true\"", [false, true, true]),
+            (" pbc=T", [true, true, true]),
+            (" pbc=F", [false, false, false]),
         ] {
             let header = &read(entry).expect("read XYZ fixture")[0].header;
             assert_eq!(header.pbc_effective(), periodic, "{entry}");
@@ -452,12 +449,18 @@ mod tests {
             let gamma = (3.75 / b).acos().to_degrees();
             assert!((header.angles[2] - gamma).abs() < 1e-12 * gamma);
         }
-        for entry in [" pbc=\"T T\"", " pbc=\"T T 2\"", " pbc=T"] {
+        for entry in [" pbc=\"T T\"", " pbc=\"T T 2\"", " pbc=slab"] {
             let error = read(entry).expect_err(entry).to_string();
             assert!(
                 error.contains("frame 0: pbc must be three flags"),
                 "{error}"
             );
+        }
+        for entry in ["pbc=\"T T T\"", "pbc=T"] {
+            let line = format!("Properties=species:S:1:pos:R:3 {entry}");
+            let header = &read_line(line).expect("read XYZ fixture")[0].header;
+            assert_eq!(header.lattice_vectors(), None);
+            assert_eq!(header.pbc_effective(), [false; 3], "{entry}");
         }
         std::fs::remove_file(&path).expect("remove XYZ fixture");
     }
