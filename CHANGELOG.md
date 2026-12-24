@@ -14,7 +14,7 @@
   `CellSpec` with a negative diagonal entry now finds all its neighbours. The
   chiral moment of `pair-angular-chiral` sums over all neighbours of an atom;
   it stopped after eight, and which eight depended on the order of the atoms.
-- Minimize the stress with rgmin from crates.io, the successor of
+- Minimize the stress with rgmin 2 from crates.io, the successor of
   xtsci-optimize. `Solver::Xtsci` is now `Solver::Rgmin` and
   `cg::minimize_xtsci` is `cg::minimize_rgmin`. Both take an
   `rgmin::Method`. The minimizer needs fewer steps and ends at another point
