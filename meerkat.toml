@@ -7,13 +7,14 @@ docs_url = "https://landfold.rgoswami.me"
 repo = "lode-org/landfold"
 
 [antics]
+site_token = "a2d510f09ff8490ea630f19da6b77050"
 mode = "dashboard"
 domain = "landfold.rgoswami.me"
 embed = false
 
 [output]
 format = "org"
-json = "docs/_static/stats.json"
+json = "docs/source/_static/stats.json"
 svg = "target/meerkat/adoption_summary.svg"
 page = "target/meerkat/stats.org"
 stats_json_url = "https://landfold.rgoswami.me/_static/stats.json"
