@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+- Depend on `rgsafemath-core` 0.12. The lock takes `rgmin` 2.2.1 and
+  `rgdesc-core` 0.4.4, which ask for the same version.
+
 ## [0.6.0](https://github.com/lode-org/landfold/tree/v0.6.0) - 2026-12-23
 
 - Exit 0 and print nothing when a result written to the standard output meets
