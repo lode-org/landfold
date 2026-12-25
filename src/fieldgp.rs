@@ -7,10 +7,9 @@
 //! prior on `log ℓ`, the same MAP-NLL path as ChemGP (`train.rs`).
 //! Posterior variance is the reliability.
 
-use nalgebra::{Cholesky, DMatrix, DVector};
 use ndarray::{Array1, ArrayView1, ArrayView2};
 
-use rgsafemath_core::{Sum2, dot2};
+use rgsafemath_core::{SpdFactor, SpdFactorError, StorageOrder, Sum2, dot2};
 
 use crate::error::{LandfoldError, Result};
 use crate::metric::stable_euclid;
@@ -89,7 +88,8 @@ pub struct FieldPredict {
     pub var: Array1<f64>,
 }
 
-fn kernel_matrix(x: ArrayView2<f64>, sigma_f2: f64, ell: f64, noise: f64) -> Result<DMatrix<f64>> {
+/// Factor of the covariance `σ_f² / sqrt(1 + (r / ℓ)²) + σ_n² δ_ij` of the rows of `x`.
+fn covariance_factor(x: ArrayView2<f64>, sigma_f2: f64, ell: f64, noise: f64) -> Result<SpdFactor> {
     let n = x.nrows();
     if !(ell > 0.0
         && ell.is_finite()
@@ -103,7 +103,7 @@ fn kernel_matrix(x: ArrayView2<f64>, sigma_f2: f64, ell: f64, noise: f64) -> Res
             "invalid IMQ kernel parameters or inputs".into(),
         ));
     }
-    let mut k = DMatrix::<f64>::zeros(n, n);
+    let mut k = vec![0.0; n * n];
     for i in 0..n {
         for j in 0..=i {
             let radius = stable_euclid(x.row(i).iter(), x.row(j).iter());
@@ -114,11 +114,15 @@ fn kernel_matrix(x: ArrayView2<f64>, sigma_f2: f64, ell: f64, noise: f64) -> Res
             if !kij.is_finite() {
                 return Err(LandfoldError::Msg("IMQ kernel is not finite".into()));
             }
-            k[(i, j)] = kij;
-            k[(j, i)] = kij;
+            k[i * n + j] = kij;
+            k[j * n + i] = kij;
         }
     }
-    Ok(k)
+    SpdFactor::factor(k, n, StorageOrder::RowMajor).map_err(not_definite)
+}
+
+fn not_definite(error: SpdFactorError) -> LandfoldError {
+    LandfoldError::Msg(format!("IMQ covariance is not positive definite: {error}"))
 }
 
 fn nll_of(
@@ -129,24 +133,14 @@ fn nll_of(
     noise: f64,
 ) -> Result<f64> {
     let n = x.nrows();
-    let k = kernel_matrix(x, sigma_f2, ell, noise)?;
-    let chol = Cholesky::new(k)
-        .ok_or_else(|| LandfoldError::Msg("IMQ covariance is not positive definite".into()))?;
-    let yv = DVector::from_iterator(n, y.iter().copied());
-    let alpha = chol.solve(&yv);
-    let quad = dot2(yv.as_slice(), alpha.as_slice());
-    let mut half_logdet = Sum2::new();
-    let lower = chol.l();
-    for i in 0..n {
-        let lii = lower[(i, i)];
-        if !(lii > 0.0) {
-            return Err(LandfoldError::Msg(
-                "IMQ Cholesky diagonal is not positive".into(),
-            ));
-        }
-        half_logdet.add(lii.ln());
-    }
-    Ok(0.5 * quad + half_logdet.value() + 0.5 * (n as f64) * (2.0 * std::f64::consts::PI).ln())
+    let factor = covariance_factor(x, sigma_f2, ell, noise)?;
+    let values = y.to_vec();
+    let mut alpha = values.clone();
+    factor
+        .solve(&mut alpha, 1, StorageOrder::RowMajor)
+        .map_err(not_definite)?;
+    let quad = dot2(&values, &alpha);
+    Ok(0.5 * quad + 0.5 * factor.log_det() + 0.5 * (n as f64) * (2.0 * std::f64::consts::PI).ln())
 }
 
 /// Type-II MAP: grid on `log ℓ` with a Gaussian prior, `σ_f² = Var(y)`,
@@ -230,15 +224,15 @@ pub fn predict_imq(
     }
     let n = x_train.nrows();
     let m = x_star.nrows();
-    let k = kernel_matrix(x_train, model.sigma_f2, model.ell, model.noise)?;
-    let chol = Cholesky::new(k)
-        .ok_or_else(|| LandfoldError::Msg("IMQ covariance is not positive definite".into()))?;
-    let yv = DVector::from_iterator(n, y.iter().copied());
-    let alpha = chol.solve(&yv);
+    let factor = covariance_factor(x_train, model.sigma_f2, model.ell, model.noise)?;
+    let mut alpha = y.to_vec();
+    factor
+        .solve(&mut alpha, 1, StorageOrder::RowMajor)
+        .map_err(not_definite)?;
     if x_star.iter().any(|x| !x.is_finite()) {
         return Err(LandfoldError::Msg("IMQ queries must be finite".into()));
     }
-    let mut ks = DVector::<f64>::zeros(n);
+    let mut ks = vec![0.0; n];
     let mut mean = Array1::<f64>::zeros(m);
     let mut var = Array1::<f64>::zeros(m);
     for s in 0..m {
@@ -246,8 +240,11 @@ pub fn predict_imq(
             let radius = stable_euclid(x_train.row(i).iter(), x_star.row(s).iter());
             ks[i] = model.sigma_f2 / (radius / model.ell).hypot(1.0);
         }
-        mean[s] = dot2(ks.as_slice(), alpha.as_slice());
-        let v = chol.solve(&ks);
+        mean[s] = dot2(&ks, &alpha);
+        let mut v = ks.clone();
+        factor
+            .solve(&mut v, 1, StorageOrder::RowMajor)
+            .map_err(not_definite)?;
         // Include the diagonal in the same accumulation as the products.
         // Near a training site almost all of the prior variance cancels.
         let mut variance = Sum2::new();
@@ -281,6 +278,32 @@ mod tests {
         assert!((xi[0] - 0.0).abs() < 1e-12);
         assert!((xi[1] - 1.0).abs() < 1e-12);
         assert!((xi[2] - 0.5).abs() < 1e-12);
+    }
+
+    /// `[[a, b], [b, a]]` has the eigenvalues `a + b` on `(1, 1)` and `a - b`
+    /// on `(1, -1)`, so its negative log likelihood has a closed form.
+    #[test]
+    fn the_likelihood_of_two_points_matches_its_closed_form() {
+        let (sigma_f2, ell, noise) = (1.5, 0.7, 1.0e-3);
+        let x = array![[0.0, 0.0], [0.6, 0.8]];
+        let (y0, y1) = (0.2, -0.4);
+        let a = sigma_f2 + noise;
+        let b = sigma_f2 / (1.0_f64 + 1.0 / (ell * ell)).sqrt();
+        let quad = 0.5 * ((y0 + y1) * (y0 + y1) / (a + b) + (y0 - y1) * (y0 - y1) / (a - b));
+        let exact = 0.5 * quad + 0.5 * ((a + b) * (a - b)).ln() + (2.0 * std::f64::consts::PI).ln();
+        let nll = nll_of(x.view(), array![y0, y1].view(), sigma_f2, ell, noise).expect("nll");
+        assert!((nll - exact).abs() < 1.0e-13, "{nll} against {exact}");
+    }
+
+    /// Two equal points without noise have a singular covariance.
+    #[test]
+    fn a_singular_covariance_is_refused() {
+        let x = array![[0.3, 0.1], [0.3, 0.1]];
+        let error = nll_of(x.view(), array![1.0, 1.0].view(), 1.0, 1.0, 0.0).unwrap_err();
+        assert!(
+            error.to_string().contains("not positive definite"),
+            "{error}"
+        );
     }
 
     #[test]

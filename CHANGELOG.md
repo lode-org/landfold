@@ -4,6 +4,9 @@
 
 - Depend on `rgsafemath-core` 0.12. The lock takes `rgmin` 2.2.1 and
   `rgdesc-core` 0.4.4, which ask for the same version.
+- Factor the covariance of the field GP with the `SpdFactor` of
+  `rgsafemath-core` instead of a second Cholesky factorization. The message
+  for a covariance that is not positive definite names the pivot that failed.
 
 ## [0.6.0](https://github.com/lode-org/landfold/tree/v0.6.0) - 2026-12-23
 
