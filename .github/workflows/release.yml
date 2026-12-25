@@ -3,12 +3,27 @@ name: release
 on:
   push:
     tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
+  programs:
+    uses: stackhands/.github/.github/workflows/native.yml@5f32bbaf32c05f02b53ee0672ddd13ac9c021e3d # main
+    with:
+      programs: landfold
+      systems: linux-x86_64
+      test: test "$(landfold --version)" = "landfold $(cargo pkgid | sed 's/.*[@#]//')"
+
+  wheels:
+    uses: stackhands/.github/.github/workflows/wheels.yml@5f32bbaf32c05f02b53ee0672ddd13ac9c021e3d # main
+    with:
+      systems: linux-x86_64
+
   release:
+    needs: [programs, wheels]
+    if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -16,4 +31,6 @@ jobs:
       id-token: write
       attestations: write
     steps:
-      - uses: stackhands/.github/.github/actions/release@3a6e71bfc27ba019d768fbd91511a2feb149cd07 # main
+      - uses: stackhands/.github/.github/actions/release@5f32bbaf32c05f02b53ee0672ddd13ac9c021e3d # main
+        with:
+          artifacts: '{programs,dist}-*'

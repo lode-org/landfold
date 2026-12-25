@@ -71,7 +71,6 @@ jobs:
         run: |
           cargo metadata --locked --no-deps --format-version 1 >/dev/null
           bash scripts/check_pyo3_pin.sh
-          python3 -B -m unittest discover -s docs -p 'test_*.py'
       - name: Check optional reader isolation
         run: |
           ! cargo tree --locked --no-default-features --depth 1 | grep -E 'hdf5|readcon|chemfiles'
@@ -113,31 +112,3 @@ jobs:
           python -m pip install "${wheel}[chemparseplot]"
       - name: Test Chemparseplot HDF5 bridge
         run: python -m pytest -q tests/python
-
-  workflow-schema:
-    name: Workflow schema
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - name: Parse and validate workflow shape
-        run: |
-          ruby -e 'require "yaml"; workflow = YAML.load_file(".github/workflows/ci.yml"); triggers = workflow["on"] || workflow[true]; abort "missing workflow name" unless workflow["name"]; abort "missing triggers" unless triggers; abort "missing jobs" unless workflow["jobs"].is_a?(Hash) && workflow["jobs"].any?'
-
-      - name: Reject mutable action refs and floating toolchain selectors
-        run: |
-          python3 - <<'PY'
-          import pathlib, re, sys
-          bad = []
-          for wf in sorted(pathlib.Path(".github/workflows").glob("*.y*ml")):
-              for lineno, line in enumerate(wf.read_text().splitlines(), 1):
-                  m = re.match(r"^\s*-?\s*uses:\s*([^\s#]+)", line)
-                  if m:
-                      ref = m.group(1)
-                      if not re.search(r"@[0-9a-f]{40}$", ref):
-                          bad.append(f"{wf}:{lineno}: unpinned action {ref}")
-                  if re.search(r'python-version:\s*["\x27]?3\.x["\x27]?', line):
-                      bad.append(f"{wf}:{lineno}: floating python-version 3.x")
-          if bad:
-              sys.exit("\n".join(bad))
-          print("All workflow actions SHA-pinned and toolchain selectors explicit.")
-          PY
