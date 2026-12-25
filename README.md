@@ -57,6 +57,8 @@ Landfold (Landscape And Nonlinear Distance Folding Onto Low Dimensions)
 implements sketch-map following Ceriotti, Tribello and
 Parrinello, *PNAS* **2011**,
 [10.1073/pnas.1108486108](https://doi.org/10.1073/pnas.1108486108).
+The default solver takes all pairs of points.
+A search over random pairs and distances from the Gram matrix are options.
 Each published kernel cites its paper in rustdoc.
 
 ## CLI

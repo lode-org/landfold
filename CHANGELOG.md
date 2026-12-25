@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Each release on GitHub holds the Linux program, wheels for CPython 3.10 to
+  3.14, their checksums and a bill of materials.
+
 ## [0.6.1](https://github.com/lode-org/landfold/tree/v0.6.1) - 2026-12-24
 
 - Depend on `rgsafemath-core` 0.12. The lock takes `rgmin` 2.2.1 and
