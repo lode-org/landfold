@@ -2,8 +2,8 @@
 #+OPTIONS: toc:nil num:nil
 
 #+begin_export rst
-On |snapshot-date| UTC, GitHub reported |asset-count| downloads of files
-attached to |release-count| Landfold releases.
+On |updated_utc| UTC, GitHub reported |github.release_downloads| downloads of files
+attached to |github.release_count| Landfold releases.
 #+end_export
 
 The distinction matters for Landfold.

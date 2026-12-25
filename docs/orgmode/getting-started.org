@@ -6,8 +6,7 @@
 
 * Install
 
-[[https://landfold.rgoswami.me/downloads/v0.4.1/][Download the Linux command line program or the CPython 3.12 wheel of version 0.4.1]].
-The download page includes the checksums and the installation commands.
+The [[file:downloads.org][download page]] has the Linux program and the CPython 3.12 wheel of version 0.4.1, with their checksums.
 
 For the current version, build from source with Rust 1.89 or newer in the
 repository root.
@@ -61,24 +60,9 @@ are fractions of the cloud radius. The lower-level Rust function
 =collapse_prototypes= takes an absolute tolerance in the units of the
 descriptors.
 
-** Package a Linux release
-
-From the checkout root, run =bash scripts/package_linux.sh=. It builds
-the program and a CPython 3.12 wheel, runs the Python examples against
-the wheel and writes both files and =SHA256SUMS= under =dist/vVERSION=.
-
-Enter those filenames and SHA-256 digests in =docs/releases.json=.
-Keep each release in its own directory. The manual build checks both
-files for every version, fetching published copies for any missing
-local files. A mismatched checksum stops publication.
-
-#+begin_src sh
-uv run --script docs/build.py --output docs/build --downloads dist
-#+end_src
-
 * Map 3,451 structures
 
-The [[file:../../examples/cosmo-lj38/README.org][LJ38 example]] ships with the ten coordination descriptors and a
+The [[https://github.com/lode-org/landfold/tree/main/examples/cosmo-lj38][LJ38 example]] ships with the ten coordination descriptors and a
 committor per frame. Run the pipeline from the repository root with
 =uv= on the path.
 

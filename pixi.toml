@@ -12,14 +12,17 @@ fmt = "cargo fmt --all -- --check"
 [dependencies]
 rust = ">=1.89,<2"
 
-# The header of docs/build.py names the packages that build the manual.
 [feature.docs.dependencies]
-python = ">=3.11,<3.15"
-uv     = ">=0.9,<1"
+emacs = ">=30"
+python = ">=3.12"
+
+[feature.docs.pypi-dependencies]
+meerkat-stats = { git = "https://github.com/TurtleTech-ehf/meerkat", tag = "v0.10.0", extras = ["site"] }
+sphinx-ookcite = { git = "https://github.com/TurtleTech-ehf/ookcite-ssg", tag = "v0.2.6", subdirectory = "packages/sphinx-ookcite" }
 
 [feature.docs.tasks]
-docs-build = "uv run --script docs/build.py --output docs/build"
+docbld = "sphinx-build -W --keep-going docs/source docs/build"
 
 [environments]
 default = { solve-group = "default" }
-docs    = { features = ["docs"], solve-group = "default" }
+docs = { features = ["docs"], no-default-feature = true }

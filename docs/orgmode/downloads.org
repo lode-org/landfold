@@ -1,0 +1,40 @@
+#+title: Downloads
+#+description: Programs and wheels of landfold for Linux
+#+options: toc:nil num:nil
+
+[[https://github.com/lode-org/landfold/releases][Each new release on GitHub]] holds a program for Linux, wheels, checksums and a bill of materials.
+This page keeps the files of the releases before that.
+They run on Linux x86-64 with glibc 2.35 or newer.
+
+| Version | Command line | Python | Checksums | Source |
+|---------+--------------+--------+-----------+--------|
+| 0.4.1 | [[https://landfold.rgoswami.me/downloads/v0.4.1/landfold-0.4.1-linux-x86_64][Program]] | [[https://landfold.rgoswami.me/downloads/v0.4.1/landfold-0.4.1-cp312-cp312-manylinux_2_35_x86_64.whl][Wheel for CPython 3.12]] | [[https://landfold.rgoswami.me/downloads/v0.4.1/SHA256SUMS][SHA256SUMS]] | [[https://github.com/lode-org/landfold/tree/v0.4.1][v0.4.1]] |
+| 0.4.0 | [[https://landfold.rgoswami.me/downloads/v0.4.0/landfold-0.4.0-linux-x86_64][Program]] | [[https://landfold.rgoswami.me/downloads/v0.4.0/landfold-0.4.0-cp312-cp312-manylinux_2_35_x86_64.whl][Wheel for CPython 3.12]] | [[https://landfold.rgoswami.me/downloads/v0.4.0/SHA256SUMS][SHA256SUMS]] | [[https://github.com/lode-org/landfold/tree/v0.4.0][v0.4.0]] |
+| 0.2.0 | [[https://landfold.rgoswami.me/downloads/v0.2.0/landfold-0.2.0-linux-x86_64][Program]] | [[https://landfold.rgoswami.me/downloads/v0.2.0/landfold-0.2.0-cp312-cp312-manylinux_2_35_x86_64.whl][Wheel for CPython 3.12]] | [[https://landfold.rgoswami.me/downloads/v0.2.0/SHA256SUMS][SHA256SUMS]] | [[https://github.com/lode-org/landfold/tree/v0.2.0][v0.2.0]] |
+
+* Check a file
+
+Save the checksums beside the file, and run this command in that folder.
+It reports =OK= for each file that is there.
+
+#+begin_src sh
+sha256sum --check --ignore-missing SHA256SUMS
+#+end_src
+
+* Run the program
+
+#+begin_src sh
+chmod +x landfold-0.4.1-linux-x86_64
+./landfold-0.4.1-linux-x86_64 --version
+#+end_src
+
+* Install the wheel
+
+The wheel needs an active environment with Python 3.12.
+
+#+begin_src sh
+uv pip install ./landfold-0.4.1-cp312-cp312-manylinux_2_35_x86_64.whl
+python -c 'import landfold'
+#+end_src
+
+The [[file:getting-started.org][LJ38 example]] draws the map of the front page.

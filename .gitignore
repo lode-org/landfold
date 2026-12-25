@@ -23,5 +23,4 @@ dist/
 !docs/**/*.svg
 !examples/**/*.svg
 !branding/**/*.svg
-.grok/
 __pycache__/

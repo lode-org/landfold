@@ -1,2 +1,2 @@
-ignore = ["docs/_static/**", "docs/llms.txt", "target/**", "Cargo.lock"]
+ignore = ["docs/source/_static/**", "target/**", "Cargo.lock"]
 max_width = 80

@@ -10,6 +10,7 @@ authors:
     orcid: https://orcid.org/0000-0002-2393-8056
 license: MIT
 repository-code: https://github.com/lode-org/landfold
+url: "https://landfold.rgoswami.me/"
 references:
   - type: article
     title: Simplifying the representation of complex free-energy landscapes using sketch-map
