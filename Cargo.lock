@@ -996,7 +996,7 @@ dependencies = [
 
 [[package]]
 name = "landfold"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "approx",
  "clap",
