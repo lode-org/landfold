@@ -17,6 +17,7 @@ fn rgmin_consumes_landfold_objective_with_rgpot_provenance() {
     )
     .expect("valid stress state");
     let objective = ChiObjective::new(&stress, 2);
+    let linked = eindir_core::ffi::eindir_core_abi_stamp();
     let provenance = Provenance::new_with_eindir_revision(
         "rgpot-run-42",
         "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
@@ -24,7 +25,7 @@ fn rgmin_consumes_landfold_objective_with_rgpot_provenance() {
         "rgpot.potentials",
         1,
         0,
-        1,
+        linked.objective_layout,
         1,
         0,
         landfold::EINDIR_REVISION,
@@ -56,6 +57,6 @@ fn the_build_knows_the_commit_of_the_locked_eindir() {
     let revision = landfold::EINDIR_REVISION;
     assert!(
         revision.len() == 40 && revision.bytes().all(|byte| byte.is_ascii_hexdigit()),
-        "{revision}: EINDIR_RELEASES in build.rs lacks the version in Cargo.lock"
+        "{revision}: build.rs found no commit for the eindir-core in Cargo.lock"
     );
 }

@@ -134,6 +134,6 @@ pub use transfer::{FUN_SPEC_HELP, Transfer, TransferMode};
 mod python;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
-/// Exact `eindir` revision discovered at build time, or `unknown` when the
-/// dependency source is not a Git checkout and no override is provided.
+/// Commit of the `eindir-core` that this build links, or `unknown` when its
+/// source names none, as a path dependency, and no override is provided.
 pub const EINDIR_REVISION: &str = env!("LANDFOLD_EINDIR_REVISION");
