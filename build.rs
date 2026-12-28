@@ -72,8 +72,8 @@ pub(crate) fn directory_sources(config: &str) -> impl Iterator<Item = &str> {
 
 /// The folders in which Cargo keeps the sources of registry packages: those of
 /// `CARGO_HOME`, and the folder of `cargo vendor` that a Cargo configuration
-/// at or above `manifest` names.
-fn source_roots(manifest: &Path) -> Vec<PathBuf> {
+/// at or above `folder` names.
+fn source_roots(folder: &Path) -> Vec<PathBuf> {
     let home = std::env::var_os("CARGO_HOME")
         .map(PathBuf::from)
         .or_else(|| Some(std::env::home_dir()?.join(".cargo")));
@@ -83,7 +83,7 @@ fn source_roots(manifest: &Path) -> Vec<PathBuf> {
         .flatten()
         .filter_map(|entry| Some(entry.ok()?.path()))
         .collect();
-    let folders = manifest.ancestors().map(|folder| folder.join(".cargo"));
+    let folders = folder.ancestors().map(|above| above.join(".cargo"));
     for folder in folders.chain(home) {
         for name in ["config.toml", "config"] {
             let Ok(text) = fs::read_to_string(folder.join(name)) else {
@@ -128,6 +128,44 @@ pub(crate) fn eindir_revision(lock: &str, roots: &[PathBuf]) -> Option<String> {
     }
 }
 
+/// The lock of the build that `out` belongs to. When another crate depends on
+/// landfold, that crate's lock decides which eindir-core is linked. Cargo does
+/// not name it, but its target folder is below it by default. Without such a
+/// lock this is the one of landfold.
+pub(crate) fn lock_of_build(manifest: &Path, out: &Path, version: &str) -> PathBuf {
+    let own = manifest.join("Cargo.lock");
+    let names_landfold = |text: &str| {
+        let mut entries = text
+            .split("[[package]]")
+            .filter(|package| package.contains("\nname = \"landfold\"\n"));
+        entries
+            .next()
+            .is_some_and(|entry| entry.contains(&format!("\nversion = \"{version}\"\n")))
+            && entries.next().is_none()
+    };
+    // The target folder can also be in another checkout of landfold, whose lock
+    // says nothing about this one.
+    let other_checkout = |folder: &Path| {
+        fs::read_to_string(folder.join("Cargo.toml")).is_ok_and(|text| {
+            text.lines()
+                .find_map(|line| {
+                    line.trim()
+                        .strip_prefix("name")?
+                        .trim_start()
+                        .strip_prefix('=')
+                })
+                .is_some_and(|name| name.trim().trim_matches(['"', '\'']) == "landfold")
+        })
+    };
+    out.ancestors()
+        .take_while(|folder| *folder != manifest)
+        .filter(|folder| {
+            fs::read_to_string(folder.join("Cargo.lock")).is_ok_and(|text| names_landfold(&text))
+        })
+        .find(|folder| !other_checkout(folder))
+        .map_or(own, |folder| folder.join("Cargo.lock"))
+}
+
 fn main() {
     // Checkouts that share a target folder also share this compiled script and
     // its last output. So the folder is not that of `env!`, and the full path of
@@ -135,7 +173,9 @@ fn main() {
     let manifest = PathBuf::from(
         std::env::var_os("CARGO_MANIFEST_DIR").expect("Cargo names the package folder"),
     );
-    let lock = manifest.join("Cargo.lock");
+    let out = PathBuf::from(std::env::var_os("OUT_DIR").expect("Cargo names the output folder"));
+    let lock = lock_of_build(&manifest, &out, env!("CARGO_PKG_VERSION"));
+    let folder = lock.parent().unwrap_or(&manifest);
     println!("cargo:rerun-if-env-changed=LANDFOLD_EINDIR_REVISION");
     println!("cargo:rerun-if-env-changed=CARGO_HOME");
     println!("cargo:rerun-if-changed=build.rs");
@@ -145,7 +185,7 @@ fn main() {
         Ok(_) => panic!("LANDFOLD_EINDIR_REVISION must be a 40-digit hexadecimal commit"),
         Err(_) => fs::read_to_string(&lock)
             .ok()
-            .and_then(|lock| eindir_revision(&lock, &source_roots(&manifest)))
+            .and_then(|lock| eindir_revision(&lock, &source_roots(folder)))
             .unwrap_or_else(|| {
                 println!(
                     "cargo:warning=The commit of eindir-core is not known, so records of \

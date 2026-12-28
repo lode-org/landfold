@@ -280,7 +280,10 @@ cargo tree -e features --features python
 
 `landfold --help` records the pin. The CLI itself does not link pyo3.
 Python builds expose `landfold.eindir_revision`, the commit of the
-`eindir-core` in `Cargo.lock`. The build reads it from the package that Cargo
+`eindir-core` in `Cargo.lock`. When another crate depends on landfold, the
+build uses the lock above its target folder; set `LANDFOLD_EINDIR_REVISION`
+there if the target folder is elsewhere and the crate locks or replaces
+`eindir-core` differently. The build reads it from the package that Cargo
 downloaded or vendored, or from the lock for a Git source. A path dependency
 names no commit, and neither does a package made from a checkout with
 uncommitted changes: set `LANDFOLD_EINDIR_REVISION` at build time. This
