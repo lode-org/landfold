@@ -73,6 +73,48 @@ fn a_vendored_package_counts_only_with_the_locked_version() {
 }
 
 #[test]
+fn the_version_of_a_dependency_is_not_that_of_the_package() {
+    let root = root("dependency-version");
+    store(&root, "eindir-core", "7.8.9", PACKAGED);
+    let manifest = root.join("eindir-core/Cargo.toml");
+    let text = fs::read_to_string(&manifest).expect("manifest");
+    fs::write(
+        &manifest,
+        text + "\n[dependencies.dlpk]\nversion = \"0.6.0\"\n",
+    )
+    .expect("manifest with a dependency");
+    let lock = package("eindir-core", "0.6.0", Some(REGISTRY)) + &landfold("eindir-core");
+    assert_eq!(build::eindir_revision(&lock, &[root]), None);
+}
+
+#[test]
+fn a_package_without_a_clean_commit_has_no_known_commit() {
+    let root = root("unclean");
+    store(&root, "eindir-core-7.8.9", "7.8.9", PACKAGED);
+    let lock = package("eindir-core", "7.8.9", Some(REGISTRY)) + &landfold("eindir-core");
+    let record = root.join("eindir-core-7.8.9/.cargo_vcs_info.json");
+    let roots = [root];
+    fs::write(
+        &record,
+        format!("{{\n  \"git\": {{\n    \"sha1\": \"{PACKAGED}\",\n    \"dirty\": true\n  }}\n}}"),
+    )
+    .expect("record of a changed checkout");
+    assert_eq!(build::eindir_revision(&lock, &roots), None);
+    fs::remove_file(&record).expect("package without a record");
+    assert_eq!(build::eindir_revision(&lock, &roots), None);
+}
+
+#[test]
+fn a_cargo_configuration_names_its_directory_sources() {
+    let config = "[source.crates-io]\nreplace-with = \"vendored-sources\"\n\n\
+                  [source.vendored-sources]\ndirectory = \"vendor\" # cargo vendor\n\n\
+                  [source.other]\n  directory='/opt/crates'\n\n\
+                  [source]\nthird.directory = \"third\"\n# directory = \"no\"\n";
+    let found: Vec<&str> = build::directory_sources(config).collect();
+    assert_eq!(found, ["vendor", "/opt/crates", "third"]);
+}
+
+#[test]
 fn a_git_source_names_the_commit_in_the_lock() {
     let source = format!("git+https://example.org/eindir?branch=main#{CHECKOUT}");
     let lock = package("eindir-core", "7.8.9", Some(&source)) + &landfold("eindir-core");
