@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.6.2](https://github.com/lode-org/landfold/tree/v0.6.2) - 2026-12-28
+
 - Read the commit in `EINDIR_REVISION` from the `eindir-core` package that
   Cargo.lock names, instead of from a list that knew only 0.6.0. A build with
   another release had `unknown`, and `Provenance` refused it as the revision of
