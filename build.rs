@@ -8,29 +8,37 @@ fn valid_revision(value: &str) -> bool {
     value.len() == 40 && value.bytes().all(|byte| byte.is_ascii_hexdigit())
 }
 
+/// The value of a line `name = "value"` in an entry of a lock.
+fn field<'a>(package: &'a str, name: &str) -> Option<&'a str> {
+    package.lines().find_map(|line| {
+        line.strip_prefix(name)?
+            .strip_prefix(" = \"")?
+            .strip_suffix('"')
+    })
+}
+
+/// The entry of this version of landfold. A lock can also hold another version.
+/// If it holds this one from two sources, nothing says which of them is built.
+fn landfold_entry<'a>(lock: &'a str, version: &str) -> Option<&'a str> {
+    let mut entries = lock.split("[[package]]").skip(1).filter(|package| {
+        field(package, "name") == Some("landfold") && field(package, "version") == Some(version)
+    });
+    entries.next().filter(|_| entries.next().is_none())
+}
+
 /// The version and the source of the eindir-core that landfold itself depends
 /// on. A lock can hold a second eindir-core for another crate. Then the entry
 /// of landfold names the version, and the source if two have the same version.
-fn locked_eindir(lock: &str) -> Option<(&str, Option<&str>)> {
-    fn field<'a>(package: &'a str, name: &str) -> Option<&'a str> {
-        package.lines().find_map(|line| {
-            line.strip_prefix(name)?
-                .strip_prefix(" = \"")?
-                .strip_suffix('"')
-        })
-    }
+fn locked_eindir<'a>(lock: &'a str, landfold: &str) -> Option<(&'a str, Option<&'a str>)> {
     let packages = || lock.split("[[package]]").skip(1);
-    let mut wanted = packages()
-        .find(|package| field(package, "name") == Some("landfold"))?
-        .lines()
-        .find_map(|line| {
-            let mut words = line
-                .trim()
-                .strip_prefix('"')?
-                .strip_suffix("\",")?
-                .split(' ');
-            (words.next() == Some("eindir-core")).then_some(words)
-        })?;
+    let mut wanted = landfold_entry(lock, landfold)?.lines().find_map(|line| {
+        let mut words = line
+            .trim()
+            .strip_prefix('"')?
+            .strip_suffix("\",")?
+            .split(' ');
+        (words.next() == Some("eindir-core")).then_some(words)
+    })?;
     let version = wanted.next();
     let source = wanted
         .next()
@@ -96,8 +104,9 @@ fn source_roots(folder: &Path) -> Vec<PathBuf> {
     roots
 }
 
-pub(crate) fn eindir_revision(lock: &str, roots: &[PathBuf]) -> Option<String> {
-    let (version, source) = locked_eindir(lock)?;
+/// The commit of the eindir-core that `lock` names for this version of landfold.
+pub(crate) fn eindir_revision(lock: &str, landfold: &str, roots: &[PathBuf]) -> Option<String> {
+    let (version, source) = locked_eindir(lock, landfold)?;
     let source = source?;
     if source.starts_with("git+") {
         let commit = source.rsplit_once('#')?.1;
@@ -134,14 +143,14 @@ pub(crate) fn eindir_revision(lock: &str, roots: &[PathBuf]) -> Option<String> {
 /// lock this is the one of landfold.
 pub(crate) fn lock_of_build(manifest: &Path, out: &Path, version: &str) -> PathBuf {
     let own = manifest.join("Cargo.lock");
+    // Cargo marks the packages that it unpacks or vendors. A lock that takes
+    // landfold from a registry or from Git does not mean any other folder.
+    let from_cargo = [".cargo-ok", ".cargo-checksum.json"]
+        .iter()
+        .any(|mark| manifest.join(mark).exists());
     let names_landfold = |text: &str| {
-        let mut entries = text
-            .split("[[package]]")
-            .filter(|package| package.contains("\nname = \"landfold\"\n"));
-        entries
-            .next()
-            .is_some_and(|entry| entry.contains(&format!("\nversion = \"{version}\"\n")))
-            && entries.next().is_none()
+        landfold_entry(text, version)
+            .is_some_and(|entry| from_cargo || field(entry, "source").is_none())
     };
     // The target folder can also be in another checkout of landfold, whose lock
     // says nothing about this one.
@@ -174,7 +183,8 @@ fn main() {
         std::env::var_os("CARGO_MANIFEST_DIR").expect("Cargo names the package folder"),
     );
     let out = PathBuf::from(std::env::var_os("OUT_DIR").expect("Cargo names the output folder"));
-    let lock = lock_of_build(&manifest, &out, env!("CARGO_PKG_VERSION"));
+    let version = env!("CARGO_PKG_VERSION");
+    let lock = lock_of_build(&manifest, &out, version);
     let folder = lock.parent().unwrap_or(&manifest);
     println!("cargo:rerun-if-env-changed=LANDFOLD_EINDIR_REVISION");
     println!("cargo:rerun-if-env-changed=CARGO_HOME");
@@ -185,7 +195,7 @@ fn main() {
         Ok(_) => panic!("LANDFOLD_EINDIR_REVISION must be a 40-digit hexadecimal commit"),
         Err(_) => fs::read_to_string(&lock)
             .ok()
-            .and_then(|lock| eindir_revision(&lock, &source_roots(folder)))
+            .and_then(|lock| eindir_revision(&lock, version, &source_roots(folder)))
             .unwrap_or_else(|| {
                 println!(
                     "cargo:warning=The commit of eindir-core is not known, so records of \
