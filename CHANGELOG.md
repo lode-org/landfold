@@ -6,6 +6,7 @@
   Cargo.lock names, instead of from a list that knew only 0.6.0. A build with
   another release had `unknown`, and `Provenance` refused it as the revision of
   an rgpot record. A build that finds no commit now prints a warning.
+  When another crate depends on landfold, the lock of that crate counts.
 
 ## [0.6.1](https://github.com/lode-org/landfold/tree/v0.6.1) - 2026-12-24
 

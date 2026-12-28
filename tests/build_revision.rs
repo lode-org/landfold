@@ -144,3 +144,31 @@ fn a_path_dependency_has_no_known_commit() {
     let lock = package("eindir-core", "7.8.9", None) + &landfold("eindir-core");
     assert_eq!(build::eindir_revision(&lock, &[]), None);
 }
+
+#[test]
+fn the_lock_of_a_crate_that_depends_on_landfold_comes_first() {
+    let root = root("consumer");
+    let consumer = root.join("consumer");
+    let manifest = root.join("landfold");
+    let out = consumer.join("target/debug/build/landfold/out");
+    for folder in [&out, &manifest] {
+        fs::create_dir_all(folder).expect("folder");
+    }
+    let own = manifest.join("Cargo.lock");
+    let lock = consumer.join("Cargo.lock");
+    let found = || build::lock_of_build(&manifest, &out, "0.0.0");
+
+    fs::write(&lock, package("other", "0.0.0", None)).expect("lock without landfold");
+    assert_eq!(found(), own);
+    fs::write(&lock, landfold("eindir-core")).expect("lock with landfold");
+    assert_eq!(found(), lock);
+    assert_eq!(build::lock_of_build(&manifest, &out, "0.0.1"), own);
+
+    let checkout = "[package]\nname = \"landfold\"\n";
+    fs::write(consumer.join("Cargo.toml"), checkout).expect("another checkout");
+    assert_eq!(found(), own);
+    assert_eq!(
+        build::lock_of_build(&manifest, &manifest.join("target/out"), "0.0.0"),
+        own
+    );
+}
