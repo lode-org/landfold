@@ -46,11 +46,28 @@ fn locked_eindir(lock: &str) -> Option<(&str, Option<&str>)> {
 }
 
 /// The commit in `.cargo_vcs_info.json`, which `cargo package` puts into every
-/// package that it makes from a git checkout.
+/// package that it makes from a git checkout. A package made from a checkout
+/// with changes says so, and then no commit holds its source.
 fn packaged_revision(info: &Path) -> Option<String> {
     let text = fs::read_to_string(info).ok()?;
+    if text.contains("\"dirty\": true") {
+        return None;
+    }
     let value = text.split_once("\"sha1\"")?.1.split('"').nth(1)?;
     valid_revision(value).then(|| value.to_owned())
+}
+
+/// The folders that a Cargo configuration names as directory sources.
+pub(crate) fn directory_sources(config: &str) -> impl Iterator<Item = &str> {
+    config.lines().filter_map(|line| {
+        let (key, value) = line.split_once('=')?;
+        if key.trim().rsplit('.').next() != Some("directory") {
+            return None;
+        }
+        let value = value.trim_start();
+        let quote = value.chars().next().filter(|sign| "\"'".contains(*sign))?;
+        value[1..].split_once(quote).map(|(folder, _)| folder)
+    })
 }
 
 /// The folders in which Cargo keeps the sources of registry packages: those of
@@ -73,11 +90,7 @@ fn source_roots(manifest: &Path) -> Vec<PathBuf> {
                 continue;
             };
             let base = folder.parent().unwrap_or(&folder);
-            roots.extend(text.lines().filter_map(|line| {
-                let value = line.trim().strip_prefix("directory")?.trim_start();
-                let value = value.strip_prefix('=')?.trim().trim_matches(['"', '\'']);
-                Some(base.join(value))
-            }));
+            roots.extend(directory_sources(&text).map(|folder| base.join(folder)));
         }
     }
     roots
@@ -95,8 +108,13 @@ pub(crate) fn eindir_revision(lock: &str, roots: &[PathBuf]) -> Option<String> {
         .iter()
         .flat_map(|root| {
             let plain = root.join("eindir-core");
-            let same = fs::read_to_string(plain.join("Cargo.toml"))
-                .is_ok_and(|text| text.contains(&format!("\nversion = \"{version}\"\n")));
+            // The first version line is that of the package. Those of its
+            // dependencies follow.
+            let same = fs::read_to_string(plain.join("Cargo.toml")).is_ok_and(|text| {
+                text.lines()
+                    .find_map(|line| line.strip_prefix("version = "))
+                    .is_some_and(|found| found.trim_matches('"') == version)
+            });
             [Some(root.join(&versioned)), same.then_some(plain)]
         })
         .flatten()
@@ -111,26 +129,30 @@ pub(crate) fn eindir_revision(lock: &str, roots: &[PathBuf]) -> Option<String> {
 }
 
 fn main() {
+    // Checkouts that share a target folder also share this compiled script and
+    // its last output. So the folder is not that of `env!`, and the full path of
+    // the lock makes Cargo run the script again for another checkout.
+    let manifest = PathBuf::from(
+        std::env::var_os("CARGO_MANIFEST_DIR").expect("Cargo names the package folder"),
+    );
+    let lock = manifest.join("Cargo.lock");
     println!("cargo:rerun-if-env-changed=LANDFOLD_EINDIR_REVISION");
     println!("cargo:rerun-if-env-changed=CARGO_HOME");
     println!("cargo:rerun-if-changed=build.rs");
-    println!("cargo:rerun-if-changed=Cargo.lock");
+    println!("cargo:rerun-if-changed={}", lock.display());
     let revision = match std::env::var("LANDFOLD_EINDIR_REVISION") {
         Ok(value) if valid_revision(&value) => value,
         Ok(_) => panic!("LANDFOLD_EINDIR_REVISION must be a 40-digit hexadecimal commit"),
-        Err(_) => {
-            let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
-            fs::read_to_string(manifest.join("Cargo.lock"))
-                .ok()
-                .and_then(|lock| eindir_revision(&lock, &source_roots(manifest)))
-                .unwrap_or_else(|| {
-                    println!(
-                        "cargo:warning=The commit of eindir-core is not known, so records of \
-                         rgpot cannot name it. Set LANDFOLD_EINDIR_REVISION to that commit."
-                    );
-                    "unknown".into()
-                })
-        }
+        Err(_) => fs::read_to_string(&lock)
+            .ok()
+            .and_then(|lock| eindir_revision(&lock, &source_roots(&manifest)))
+            .unwrap_or_else(|| {
+                println!(
+                    "cargo:warning=The commit of eindir-core is not known, so records of \
+                     rgpot cannot name it. Set LANDFOLD_EINDIR_REVISION to that commit."
+                );
+                "unknown".into()
+            }),
     };
     println!("cargo:rustc-env=LANDFOLD_EINDIR_REVISION={revision}");
 }

@@ -282,9 +282,10 @@ cargo tree -e features --features python
 Python builds expose `landfold.eindir_revision`, the commit of the
 `eindir-core` in `Cargo.lock`. The build reads it from the package that Cargo
 downloaded or vendored, or from the lock for a Git source. A path dependency
-names no commit: set `LANDFOLD_EINDIR_REVISION` at build time. This variable
-also replaces a commit that the build finds. The HDF5 bridge copies the value
-into provenance.
+names no commit, and neither does a package made from a checkout with
+uncommitted changes: set `LANDFOLD_EINDIR_REVISION` at build time. This
+variable also replaces a commit that the build finds. The HDF5 bridge copies
+the value into provenance.
 
 ## readcon and chemparseplot
 
