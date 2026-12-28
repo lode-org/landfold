@@ -1,0 +1,44 @@
+name: new project
+# Builds a new Rust project that depends on landfold. Such a project does not
+# use the Cargo.lock of landfold, so Cargo takes the newest releases that
+# Cargo.toml allows. The other workflows build with the lock and do not see
+# when one of these releases breaks the build. The daily run does.
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+  schedule:
+    - cron: "41 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: new-project-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  without-lock:
+    name: New project without the lock
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: "1.100.1"
+      - name: Build and run the project
+        run: |
+          project="$RUNNER_TEMP/new-project"
+          cargo new --quiet --vcs none "$project"
+          cd "$project"
+          cargo add --quiet landfold --path "$GITHUB_WORKSPACE" --features readcon,rgdesc
+          echo 'fn main() { println!("{}", landfold::EINDIR_REVISION); }' > src/main.rs
+          cargo generate-lockfile
+          cargo tree --depth 2
+          revision=$(cargo run --locked)
+          echo "eindir_revision: $revision"
+          [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
