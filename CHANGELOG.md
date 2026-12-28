@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Read the commit in `EINDIR_REVISION` from the `eindir-core` package that
+  Cargo.lock names, instead of from a list that knew only 0.6.0. A build with
+  another release had `unknown`, and `Provenance` refused it as the revision of
+  an rgpot record. A build that finds no commit now prints a warning.
+
 ## [0.6.1](https://github.com/lode-org/landfold/tree/v0.6.1) - 2026-12-24
 
 - Depend on `rgsafemath-core` 0.12. The lock takes `rgmin` 2.2.1 and

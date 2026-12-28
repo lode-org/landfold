@@ -280,8 +280,11 @@ cargo tree -e features --features python
 
 `landfold --help` records the pin. The CLI itself does not link pyo3.
 Python builds expose `landfold.eindir_revision`, the commit of the
-`eindir-core` release in `Cargo.lock`. `LANDFOLD_EINDIR_REVISION` sets another
-one at build time. The HDF5 bridge copies the value into provenance.
+`eindir-core` in `Cargo.lock`. The build reads it from the package that Cargo
+downloaded or vendored, or from the lock for a Git source. A path dependency
+names no commit: set `LANDFOLD_EINDIR_REVISION` at build time. This variable
+also replaces a commit that the build finds. The HDF5 bridge copies the value
+into provenance.
 
 ## readcon and chemparseplot
 
