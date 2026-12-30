@@ -113,7 +113,8 @@ pub use prototype::{
     subset_medoid,
 };
 pub use provenance::{
-    EON_COMPATIBILITY_SCHEMA, EngineCompatibility, PROVENANCE_SCHEMA, Provenance,
+    EINDIR_OBJECTIVE_LAYOUTS, EON_COMPATIBILITY_SCHEMA, EngineCompatibility, PROVENANCE_SCHEMA,
+    Provenance,
 };
 #[cfg(feature = "readcon")]
 pub use readcon::{
