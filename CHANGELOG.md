@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+## [0.7.0](https://github.com/lode-org/landfold/tree/v0.7.0) - 2026-12-30
+
+- Added exact prefix screening and a shared grid geometry bank for grouped projection.
+- Depend on `rgsafemath-core` 0.20 and re-export `division_cutoff_ge` from `rgsafemath_core`.
+
+## [0.6.2](https://github.com/lode-org/landfold/tree/v0.6.2) - 2026-12-28
+
+- Read the commit in `EINDIR_REVISION` from the `eindir-core` package that
+  Cargo.lock names, instead of from a list that knew only 0.6.0. A build with
+  another release had `unknown`, and `Provenance` refused it as the revision of
+  an rgpot record. A build that finds no commit now prints a warning.
+  When another crate depends on landfold, the lock of that crate counts.
+- Depend on `rgmin` before 2.3. That release takes `eindir-core` 0.8, and a
+  build without the lock of landfold took it and did not compile.
+
 ## [0.6.1](https://github.com/lode-org/landfold/tree/v0.6.1) - 2026-12-24
 
 - Depend on `rgsafemath-core` 0.12. The lock takes `rgmin` 2.2.1 and

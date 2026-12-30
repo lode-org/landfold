@@ -327,6 +327,8 @@ pub fn project_report(
     })
 }
 
+pub use crate::project_grouped::division_cutoff_ge;
+
 pub fn project_many(
     emb: &Embedding,
     queries: ArrayView2<f64>,
@@ -344,29 +346,40 @@ pub fn project_many(
     Ok(out)
 }
 
+/// Project a batch of high-D queries onto the landmark embedding.
+///
+/// For standard 2D grid projections with two or more queries, shares coarse and
+/// per-seed fine grid geometry across queries and applies exact ordered
+/// positive-score prefix screening while remaining bit-for-bit identical to
+/// calling [`project_report`] on each query independently.
 pub fn project_many_report(
     emb: &Embedding,
     queries: ArrayView2<f64>,
     metric: &dyn Metric,
     opts: &ProjOpts,
 ) -> Result<Vec<ProjReport>> {
-    let nq = queries.nrows();
-    #[cfg(feature = "parallel")]
-    {
-        use rayon::prelude::*;
-        (0..nq)
-            .into_par_iter()
-            .map(|i| project_report(emb, queries.row(i), metric, opts))
-            .collect()
-    }
-    #[cfg(not(feature = "parallel"))]
-    {
-        let mut out = Vec::with_capacity(nq);
-        for i in 0..nq {
-            out.push(project_report(emb, queries.row(i), metric, opts)?);
-        }
-        Ok(out)
-    }
+    crate::project_grouped::project_many_report_grouped_impl(emb, queries, metric, opts, false)
+}
+
+/// Project a batch of high-D queries using shared grid geometry and exact
+/// ordered prefix screening with an optional division-free binary64 threshold
+/// (`use_division_cutoff = true`, powered by [`division_cutoff_ge`]).
+///
+/// Outputs are bit-for-bit identical to [`project_report`] for every query.
+pub fn project_many_report_grouped(
+    emb: &Embedding,
+    queries: ArrayView2<f64>,
+    metric: &dyn Metric,
+    opts: &ProjOpts,
+    use_division_cutoff: bool,
+) -> Result<Vec<ProjReport>> {
+    crate::project_grouped::project_many_report_grouped_impl(
+        emb,
+        queries,
+        metric,
+        opts,
+        use_division_cutoff,
+    )
 }
 
 fn path_average(
@@ -617,5 +630,178 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    #[test]
+    fn division_cutoff_inverts_binary64_quotient_threshold() {
+        assert!(division_cutoff_ge(f64::NAN, 1.0).is_nan());
+        assert!(division_cutoff_ge(-1.0, 1.0).is_nan());
+        assert!(division_cutoff_ge(1.0, 0.0).is_nan());
+        assert!(division_cutoff_ge(1.0, f64::INFINITY).is_nan());
+        assert_eq!(division_cutoff_ge(0.0, 1.0), 0.0);
+
+        let b_vals = [
+            f64::from_bits(1),
+            f64::from_bits(2),
+            f64::from_bits(3),
+            1e-300,
+            0.5_f64.next_down(),
+            0.5,
+            0.5_f64.next_up(),
+            1.0_f64.next_down(),
+            1.0,
+            1.0_f64.next_up(),
+            std::f64::consts::PI,
+            1e100,
+            f64::MAX / 2.0,
+            f64::MAX,
+        ];
+        let d_vals = [
+            f64::from_bits(1),
+            1e-300,
+            0.3,
+            1.0,
+            3.0,
+            13.7,
+            200.0,
+            1e100,
+            f64::MAX,
+        ];
+        for &b in &b_vals {
+            for &d in &d_vals {
+                let cut = division_cutoff_ge(b, d);
+                if cut.is_infinite() {
+                    assert!(f64::MAX / d < b, "b={b:e} d={d:e} cut=+inf");
+                } else {
+                    assert!(cut / d >= b, "b={b:e} d={d:e} cut={cut:e}");
+                    if cut > 0.0 {
+                        let prev = cut.next_down();
+                        assert!(prev / d < b, "b={b:e} d={d:e} prev={prev:e}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn grouped_projection_is_bit_identical_across_imix_weights_ties_and_cg() {
+        let mut state = 0x51e7_9b3a_c211_4d89_u64;
+        let mut next_u = || {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            (state >> 11) as f64 / (1u64 << 53) as f64
+        };
+        let n = 14usize;
+        let d_hi = 5usize;
+        let high = Array2::from_shape_fn((n, d_hi), |_| next_u() * 4.0 - 2.0);
+        let low = Array2::from_shape_fn((n, 2), |_| next_u() * 2.0 - 1.0);
+        let mut w = Array1::from_shape_fn(n, |i| if i == 3 { 0.0 } else { 0.25 + (i % 4) as f64 });
+        w[7] = w[2];
+        let mut queries = Array2::from_shape_fn((18, d_hi), |_| next_u() * 4.0 - 2.0);
+        for h in 0..d_hi {
+            queries[(0, h)] = high[(4, h)];
+            queries[(5, h)] = queries[(4, h)];
+        }
+        let tf_hd = Transfer::xsigmoid(1.2, 4.0, 2.0).unwrap();
+        let tf_ld = Transfer::xsigmoid(1.2, 2.0, 2.0).unwrap();
+
+        for &imix in &[0.0, 0.35, 1.0] {
+            let emb = Embedding::from_landmarks(
+                high.clone(),
+                low.clone(),
+                &Euclid,
+                tf_hd.clone(),
+                tf_ld.clone(),
+                imix,
+                Some(w.clone()),
+            )
+            .unwrap();
+            for &cg_steps in &[0usize, 3usize] {
+                let opts = ProjOpts {
+                    gridw: 2.0,
+                    grid_coarse: 7,
+                    grid_fine: 9,
+                    cg_steps,
+                    ..ProjOpts::default()
+                };
+                let direct: Vec<ProjReport> = (0..queries.nrows())
+                    .map(|i| project_report(&emb, queries.row(i), &Euclid, &opts).unwrap())
+                    .collect();
+                let grouped_div =
+                    project_many_report(&emb, queries.view(), &Euclid, &opts).unwrap();
+                let grouped_cut =
+                    project_many_report_grouped(&emb, queries.view(), &Euclid, &opts, true)
+                        .unwrap();
+                for (label, got) in [("div", grouped_div), ("cut", grouped_cut)] {
+                    assert_eq!(got.len(), direct.len());
+                    for (qi, (a, b)) in direct.iter().zip(got.iter()).enumerate() {
+                        assert_eq!(
+                            a.coords[0].to_bits(),
+                            b.coords[0].to_bits(),
+                            "{label} imix={imix} cg={cg_steps} q={qi} x"
+                        );
+                        assert_eq!(
+                            a.coords[1].to_bits(),
+                            b.coords[1].to_bits(),
+                            "{label} imix={imix} cg={cg_steps} q={qi} y"
+                        );
+                        assert_eq!(
+                            a.chi.to_bits(),
+                            b.chi.to_bits(),
+                            "{label} imix={imix} cg={cg_steps} q={qi} chi"
+                        );
+                        assert_eq!(a.nearest.to_bits(), b.nearest.to_bits());
+                        assert_eq!(a.nearest_idx, b.nearest_idx);
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn grouped_projection_preserves_empty_and_fallback_paths() {
+        let high = array![[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]];
+        let low = array![[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]];
+        let emb = Embedding::from_landmarks(
+            high,
+            low,
+            &Euclid,
+            Transfer::identity(),
+            Transfer::identity(),
+            0.0,
+            None,
+        )
+        .unwrap();
+        let empty = Array2::<f64>::zeros((0, 2));
+        let opts = ProjOpts::default();
+        assert!(
+            project_many_report(&emb, empty.view(), &Euclid, &opts)
+                .unwrap()
+                .is_empty()
+        );
+        let queries = array![[0.2, 0.3], [0.7, 0.4]];
+        let mut gtemp_opts = ProjOpts {
+            gridw: 1.5,
+            grid_coarse: 5,
+            grid_fine: 5,
+            gtemp: 0.2,
+            ..ProjOpts::default()
+        };
+        let got = project_many_report(&emb, queries.view(), &Euclid, &gtemp_opts).unwrap();
+        for i in 0..queries.nrows() {
+            let want = project_report(&emb, queries.row(i), &Euclid, &gtemp_opts).unwrap();
+            assert_eq!(got[i].coords[0].to_bits(), want.coords[0].to_bits());
+            assert_eq!(got[i].coords[1].to_bits(), want.coords[1].to_bits());
+            assert_eq!(got[i].chi.to_bits(), want.chi.to_bits());
+        }
+        gtemp_opts.gtemp = 0.0;
+        gtemp_opts.path_lambda = 0.5;
+        let got = project_many_report(&emb, queries.view(), &Euclid, &gtemp_opts).unwrap();
+        for i in 0..queries.nrows() {
+            let want = project_report(&emb, queries.row(i), &Euclid, &gtemp_opts).unwrap();
+            assert_eq!(got[i].coords[0].to_bits(), want.coords[0].to_bits());
+            assert_eq!(got[i].coords[1].to_bits(), want.coords[1].to_bits());
+        }
     }
 }
