@@ -50,64 +50,7 @@ impl Candidate {
     }
 }
 
-fn unpack_nonneg_f64(bits: u64) -> (u64, i32) {
-    let field = (bits >> 52) as i32;
-    let mant = bits & 0x000f_ffff_ffff_ffff;
-    if field == 0 {
-        (mant, -1074)
-    } else {
-        (mant | (1u64 << 52), field - 1023 - 52)
-    }
-}
-
-fn ceil_unit(m: u128, shift: i32, strict: bool) -> u128 {
-    if shift <= 0 {
-        return (m << (-shift as u32)) + u128::from(strict);
-    }
-    if shift >= 128 {
-        return 1;
-    }
-    let q = m >> shift;
-    q + u128::from((m - (q << shift)) != 0 || strict)
-}
-
-/// Smallest nonnegative IEEE-754 binary64 value `x` satisfying `x / d >= b`
-/// under round-to-nearest-even arithmetic, for finite `b >= 0.0` and `d > 0.0`.
-///
-/// Returns `f64::INFINITY` when no finite binary64 value reaches `b`, and
-/// `f64::NAN` for invalid inputs.
-pub fn division_cutoff_ge(b: f64, d: f64) -> f64 {
-    if !(b.is_finite() && b >= 0.0 && d.is_finite() && d > 0.0) {
-        return f64::NAN;
-    }
-    if b == 0.0 {
-        return 0.0;
-    }
-    let u = b.to_bits();
-    let (mb, eb) = unpack_nonneg_f64(u);
-    let (mp, ep) = unpack_nonneg_f64(u - 1);
-    let (md, ed) = unpack_nonneg_f64(d.to_bits());
-    let e = eb.min(ep);
-    let m = ((u128::from(mb) << (eb - e)) + (u128::from(mp) << (ep - e))) * u128::from(md);
-    let exponent = e - 1 + ed;
-    let mut q = exponent + 127 - (m.leading_zeros() as i32);
-    let strict = (u & 1) != 0;
-    if q > 1023 {
-        return f64::INFINITY;
-    }
-    if q < -1022 {
-        return f64::from_bits(ceil_unit(m, -1074 - exponent, strict) as u64);
-    }
-    let mut c = ceil_unit(m, q - 52 - exponent, strict);
-    if c == (1u128 << 53) {
-        q += 1;
-        c >>= 1;
-    }
-    if q > 1023 {
-        return f64::INFINITY;
-    }
-    f64::from_bits((((q + 1023) as u64) << 52) | ((c as u64) & 0x000f_ffff_ffff_ffff))
-}
+pub use rgsafemath_core::division_cutoff_ge;
 
 struct QueryJob {
     hd: Array1<f64>,

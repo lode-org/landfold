@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [0.7.0](https://github.com/lode-org/landfold/tree/v0.7.0) - 2026-12-30
+
+- Added exact prefix screening and a shared grid geometry bank for grouped projection.
+- Depend on `rgsafemath-core` 0.20 and re-export `division_cutoff_ge` from `rgsafemath_core`.
+
 ## [0.6.2](https://github.com/lode-org/landfold/tree/v0.6.2) - 2026-12-28
 
 - Read the commit in `EINDIR_REVISION` from the `eindir-core` package that
