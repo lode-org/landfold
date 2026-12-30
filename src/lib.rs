@@ -49,6 +49,7 @@ pub mod pacmap;
 pub mod pairwise;
 pub mod phate;
 pub mod project;
+mod project_grouped;
 pub mod prototype;
 pub mod provenance;
 #[cfg(feature = "readcon")]
@@ -106,7 +107,8 @@ pub use pacmap::{PacmapOpts, knn_project, pacmap_embed, rank_uniform};
 pub use pairwise::{apply_transfer, pairwise, pairwise_euclid};
 pub use phate::{PhateModel, PhateOpts, phate_embed, phate_project, slow_mode};
 pub use project::{
-    ProjOpts, ProjReport, project_many, project_many_report, project_one, project_report,
+    ProjOpts, ProjReport, division_cutoff_ge, project_many, project_many_report,
+    project_many_report_grouped, project_one, project_report,
 };
 pub use prototype::{
     PrototypeCollapse, SUBSET_MEDOID_TIE_TOL, collapse_prototypes, gaussian_prototype_partition,
