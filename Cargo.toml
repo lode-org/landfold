@@ -36,9 +36,10 @@ ndarray = "0.17"
 nalgebra = "0.33"
 serde_json = "1"
 thiserror = "2"
-eindir-core = { version = "0.6.0", features = ["capi"] }
-# rgmin 2.3 takes eindir-core 0.8, whose traits are not those of 0.6.
-rgmin = ">=2, <2.3"
+eindir-core = { version = "0.8.1", features = ["capi"] }
+# rgmin passes the traits of eindir-core on, and 2.3 moved to 0.8 of it. A
+# later 2.x can move again.
+rgmin = ">=2.3, <2.4"
 # clap is used only by the landfold binary in this single package.
 clap = { version = "4.5", features = ["derive"] }
 # dlpk 0.4.1 optional pyo3 is 0.29. python feature matches that major.
@@ -56,7 +57,8 @@ sha2 = { version = "0.10", optional = true }
 [dev-dependencies]
 approx = "0.5"
 criterion = "0.5"
-rgpot-core = "3.8"
+# rgpot 4.1 has the eindir-core of landfold. A later release can have another.
+rgpot-core = "~4.1"
 
 [[bench]]
 name = "chi"

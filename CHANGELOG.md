@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+- Depend on `rgmin` 2.3 and `eindir-core` 0.8. Another crate can now take the
+  newest rgmin 2 and `rgpot-core` 4.1 together with landfold. Rust code that
+  hands an objective to landfold needs `eindir-core` 0.8 too.
+- Read provenance records of rgpot and eindir with objective layout 1, as
+  rgpot 3.8 and 4.0 write them, and with layout 3, as rgpot 4.1 writes them.
+  Every other layout is refused. `EINDIR_OBJECTIVE_LAYOUTS` names the two.
+
 ## [0.7.0](https://github.com/lode-org/landfold/tree/v0.7.0) - 2026-12-30
 
 - Added exact prefix screening and a shared grid geometry bank for grouped projection.
