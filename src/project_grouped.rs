@@ -159,8 +159,6 @@ impl QueryJob {
                 return;
             }
         }
-        // Confirm every prospective winner through the full checked objective,
-        // preserving gradient-penalty and non-finite semantics.
         let f = self.eval(emb, cand.point.view()).0;
         if f < self.best_f {
             self.best_f = f;

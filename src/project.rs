@@ -696,11 +696,9 @@ mod tests {
         let d_hi = 5usize;
         let high = Array2::from_shape_fn((n, d_hi), |_| next_u() * 4.0 - 2.0);
         let low = Array2::from_shape_fn((n, 2), |_| next_u() * 2.0 - 1.0);
-        // Include zero weight, equal weights, and non-uniform weights.
         let mut w = Array1::from_shape_fn(n, |i| if i == 3 { 0.0 } else { 0.25 + (i % 4) as f64 });
         w[7] = w[2];
         let mut queries = Array2::from_shape_fn((18, d_hi), |_| next_u() * 4.0 - 2.0);
-        // Include an exact landmark hit (nearest <= 1e-14) and a duplicate query.
         for h in 0..d_hi {
             queries[(0, h)] = high[(4, h)];
             queries[(5, h)] = queries[(4, h)];
