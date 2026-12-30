@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.8.0](https://github.com/lode-org/landfold/tree/v0.8.0) - 2026-12-30
+
 - Depend on `rgmin` 2.3 and `eindir-core` 0.8. Another crate can now take the
   newest rgmin 2 and `rgpot-core` 4.1 together with landfold. Rust code that
   hands an objective to landfold needs `eindir-core` 0.8 too.
