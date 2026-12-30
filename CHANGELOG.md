@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Allow `rgmin` 2.4. A new project can take the newest `rgmin` together with
+  landfold again.
+
 ## [0.8.0](https://github.com/lode-org/landfold/tree/v0.8.0) - 2026-12-30
 
 - Depend on `rgmin` 2.3 and `eindir-core` 0.8. Another crate can now take the
