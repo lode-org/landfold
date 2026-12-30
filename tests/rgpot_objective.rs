@@ -251,7 +251,7 @@ fn minimize(start: &[f64], gtol: f64) -> Outcome {
 fn provenance(start: &[f64]) -> landfold::Provenance {
     let stamp = rgpot_eindir_abi_stamp();
     let version = c_string(rgpot_version());
-    assert!(version.starts_with("3.8."), "rgpot version {version}");
+    assert!(version.starts_with("4.1."), "rgpot version {version}");
     let revision = c_string(rgpot_source_revision());
     let build_identity = if revision.is_empty() {
         version.clone()
@@ -275,6 +275,7 @@ fn provenance(start: &[f64]) -> landfold::Provenance {
         landfold::EINDIR_REVISION,
     )
     .expect("provenance accepts the eindir stamp");
+    record.abi_minor = u16::try_from(stamp.abi_minor).expect("abi minor fits");
     record.engine = Some(landfold::EngineCompatibility {
         schema: landfold::EON_COMPATIBILITY_SCHEMA.into(),
         engine_id: record.engine_id.clone(),

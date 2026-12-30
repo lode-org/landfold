@@ -10,6 +10,11 @@ use crate::trajectory::FrameBatch;
 /// Version of the provenance object embedded in Landfold result artifacts.
 pub const PROVENANCE_SCHEMA: &str = "landfold.provenance.v1";
 pub const EON_COMPATIBILITY_SCHEMA: &str = "eon.compatibility.v1";
+/// Objective layouts of eindir whose records this build reads. rgpot 3.8 and
+/// 4.0 with eindir 0.6 write layout 1, and rgpot 4.1 with eindir 0.8 writes
+/// layout 3. A record names the layout but holds no objective, so the layout
+/// can differ from the one that this build links.
+pub const EINDIR_OBJECTIVE_LAYOUTS: [u32; 2] = [1, 3];
 
 /// Compatibility and input identity for a Landfold analysis.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -321,30 +326,39 @@ impl Provenance {
 
     /// Check that this build can use artifacts of the producer. eOn, rgpot and
     /// eindir need protocol 1. The objectives of rgpot and eindir also need the
-    /// eindir ABI that this build links. Minor revisions only add to an
-    /// interface, and other producers are recorded without a check.
+    /// eindir ABI that this build links, with a layout in
+    /// [`EINDIR_OBJECTIVE_LAYOUTS`]. Minor revisions only add to an interface,
+    /// and other producers are recorded without a check.
     pub fn check_compatible(&self) -> Result<(), String> {
         let linked = eindir_core::ffi::eindir_core_abi_stamp();
+        let refuse = |name: &str, found: u32, needed: &str| {
+            Err(format!(
+                "incompatible {} artifact: {name} {found}, this build needs {needed}",
+                self.protocol_family
+            ))
+        };
         let mut revisions = vec![("protocol", self.protocol_major.into(), 1)];
         match self.protocol_family.as_str() {
             "eon.objective" => {}
-            "rgpot.potentials" | "eindir.objective" => revisions.extend([
-                ("eindir ABI", self.abi_major.into(), linked.abi_major),
-                (
-                    "eindir objective layout",
-                    self.abi_layout_revision,
-                    linked.objective_layout,
-                ),
-                ("DLPack", self.dlpack_major.into(), linked.dlpack_major),
-            ]),
+            "rgpot.potentials" | "eindir.objective" => {
+                if !EINDIR_OBJECTIVE_LAYOUTS.contains(&self.abi_layout_revision) {
+                    let layouts = EINDIR_OBJECTIVE_LAYOUTS.map(|layout| layout.to_string());
+                    return refuse(
+                        "eindir objective layout",
+                        self.abi_layout_revision,
+                        &layouts.join(" or "),
+                    );
+                }
+                revisions.extend([
+                    ("eindir ABI", self.abi_major.into(), linked.abi_major),
+                    ("DLPack", self.dlpack_major.into(), linked.dlpack_major),
+                ]);
+            }
             _ => return Ok(()),
         }
         for (name, found, needed) in revisions {
             if found != needed {
-                return Err(format!(
-                    "incompatible {} artifact: {name} {found}, this build needs {needed}",
-                    self.protocol_family
-                ));
+                return refuse(name, found, &needed.to_string());
             }
         }
         Ok(())
@@ -795,6 +809,31 @@ mod tests {
             change(&mut trajectory);
         }
         assert_eq!(trajectory.check_compatible(), Ok(()));
+    }
+
+    #[test]
+    fn reads_the_objective_layouts_of_rgpot_4_0_and_4_1() {
+        let linked = eindir_core::ffi::eindir_core_abi_stamp().objective_layout;
+        assert!(EINDIR_OBJECTIVE_LAYOUTS.contains(&linked));
+        for family in ["rgpot.potentials", "eindir.objective"] {
+            let checked = |layout| {
+                let mut record = eon_record();
+                record.engine = None;
+                record.protocol_family = family.into();
+                record.abi_layout_revision = layout;
+                record.check_compatible()
+            };
+            assert_eq!([1, 3].map(checked), [Ok(()), Ok(())], "{family}");
+            for layout in [2, 4] {
+                assert_eq!(
+                    checked(layout),
+                    Err(format!(
+                        "incompatible {family} artifact: eindir objective layout {layout}, \
+                         this build needs 1 or 3"
+                    ))
+                );
+            }
+        }
     }
 
     #[test]

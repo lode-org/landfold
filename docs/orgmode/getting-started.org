@@ -543,6 +543,7 @@ let (schema, source) = Provenance::from_eon_artifact(&entry)?;
 #+end_src
 
 Landfold knows protocol 1 of eOn, rgpot and eindir. An objective of rgpot
-or eindir also needs the ABI of the eindir release that this build links.
+or eindir also needs the ABI of the eindir release that this build links and
+layout 1, which rgpot 3.8 and 4.0 write, or layout 3, which rgpot 4.1 writes.
 A record that does not fit is an error, before Landfold reads a structure
 or a point.

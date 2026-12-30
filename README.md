@@ -259,9 +259,9 @@ input digest, `engine_id`, `protocol_family`, protocol major/minor, ABI
 layout, and DLPack major/minor fields. `rgpot` records additionally require
 the exact 40-digit `eindir_revision`. This keeps a low-dimensional plot
 joinable to the exact anneal/rgpot source without making Landfold evaluate the
-objective engine. A record of eOn, rgpot or eindir whose protocol or objective
-ABI is not the one of the installed Landfold raises `ValueError` before any
-numerical work.
+objective engine. Landfold reads the objective layouts 1, of rgpot 3.8 and
+4.0, and 3, of rgpot 4.1. A record of eOn, rgpot or eindir with another protocol, layout or ABI
+raises `ValueError` before any numerical work.
 
 A record from `landfold provenance` also holds the engine stamp, the length
 unit and the frame IDs of an eOn run. `to_eon_artifact` turns the schema and
