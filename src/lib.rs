@@ -6,6 +6,8 @@
 #![allow(clippy::nonminimal_bool)]
 // Mathematical entry points keep their parameters explicit and named.
 #![allow(clippy::too_many_arguments)]
+// Production elementary math routes through rgsafemath_core certified functions.
+#![deny(clippy::disallowed_methods)]
 
 //! landfold: Landscape And Nonlinear Distance Folding Onto Low Dimensions.
 //!

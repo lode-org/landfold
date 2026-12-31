@@ -8,6 +8,7 @@
 
 use nalgebra::{DMatrix, QR, SymmetricEigen};
 use ndarray::{Array1, Array2, ArrayView2};
+use rgsafemath_core::{atan2_certified, cos_certified, cospi_certified, ln_certified};
 
 use crate::error::{LandfoldError, Result};
 use crate::metric::Metric;
@@ -421,7 +422,7 @@ pub fn randomized_mds(
             z2 = (z2 ^ (z2 >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
             z2 = (z2 ^ (z2 >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
             let u2 = (z2 ^ (z2 >> 31)) as f64 / u64::MAX as f64;
-            omega[(i, j)] = (-2.0 * u1.ln()).sqrt() * (2.0 * std::f64::consts::PI * u2).cos();
+            omega[(i, j)] = (-2.0 * ln_certified(u1)).sqrt() * cospi_certified(2.0 * u2);
         }
     }
     let y = &bm * &omega;
@@ -533,7 +534,7 @@ fn spherical_from_dist(dist: ArrayView2<f64>, lowdim: usize) -> Result<(Array2<f
     let mut m = vec![0.0; matrix_len];
     for i in 0..n {
         for j in 0..n {
-            let value = (dist[(i, j)] / sr).cos() * sr2;
+            let value = cos_certified(dist[(i, j)] / sr) * sr2;
             if !value.is_finite() {
                 return Err(LandfoldError::Msg("spherical MDS matrix overflowed".into()));
             }
@@ -582,7 +583,7 @@ fn spherical_from_dist(dist: ArrayView2<f64>, lowdim: usize) -> Result<(Array2<f
         let mut tx = 0.0;
         let q0 = q[i * dim];
         let q1 = q[i * dim + 1];
-        let first = q1.atan2(q0) / std::f64::consts::PI;
+        let first = atan2_certified(q1, q0) / std::f64::consts::PI;
         if !first.is_finite() {
             return Err(LandfoldError::Msg(
                 "spherical MDS angle reconstruction overflowed".into(),
@@ -604,7 +605,7 @@ fn spherical_from_dist(dist: ArrayView2<f64>, lowdim: usize) -> Result<(Array2<f
                     "spherical MDS angle accumulation overflowed".into(),
                 ));
             }
-            let angle = tx.sqrt().atan2(qn) / std::f64::consts::PI;
+            let angle = atan2_certified(tx.sqrt(), qn) / std::f64::consts::PI;
             if !angle.is_finite() {
                 return Err(LandfoldError::Msg(
                     "spherical MDS angle reconstruction overflowed".into(),

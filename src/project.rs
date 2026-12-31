@@ -286,7 +286,7 @@ pub fn project_report(
         let reff = best_f_after_grid(&eval, best.view());
         scan_grid_2d(-w, w, -w, w, g1, |q| {
             let f = eval(q.view()).0;
-            let ww = ((reff - f) / opts.gtemp).exp();
+            let ww = rgsafemath_core::exp_certified((reff - f) / opts.gtemp);
             if ww.is_finite() {
                 tw += ww;
                 acc[0] += ww * q[0];
@@ -394,7 +394,7 @@ fn path_average(
     let mut acc = Array1::<f64>::zeros(d);
     let mut tw = 0.0;
     for i in 0..n {
-        let w = (-hd_row[i] / lambda).exp() * emb.weights[i];
+        let w = rgsafemath_core::exp_certified(-hd_row[i] / lambda) * emb.weights[i];
         if !w.is_finite() {
             return Err(LandfoldError::Msg("path-average weight overflowed".into()));
         }
@@ -458,6 +458,7 @@ pub(crate) fn scan_grid_1d(x0: f64, x1: f64, n: usize, mut visit: impl FnMut(Arr
 }
 
 #[cfg(test)]
+#[allow(clippy::disallowed_methods)]
 mod tests {
     use super::*;
     use crate::metric::Euclid;

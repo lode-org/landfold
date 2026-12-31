@@ -92,7 +92,8 @@ fn temperature_ladder(opts: &ReplicaOpts) -> crate::error::Result<Vec<f64>> {
     let t0 = opts.temp_init.max(1e-300);
     let t1 = opts.temp_final.max(1e-300);
     let denominator = (opts.replicas - 1) as f64;
-    let log_step = (t1.ln() - t0.ln()) / denominator;
+    let log_step =
+        (rgsafemath_core::ln_certified(t1) - rgsafemath_core::ln_certified(t0)) / denominator;
     if !log_step.is_finite() {
         return Err(crate::error::LandfoldError::Msg(
             "replica temperature schedule is not representable".into(),
@@ -100,7 +101,9 @@ fn temperature_ladder(opts: &ReplicaOpts) -> crate::error::Result<Vec<f64>> {
     }
     (0..opts.replicas)
         .map(|index| {
-            let temperature = (t0.ln() + log_step * index as f64).exp();
+            let temperature = rgsafemath_core::exp_certified(
+                rgsafemath_core::ln_certified(t0) + log_step * index as f64,
+            );
             if temperature.is_finite() && temperature > 0.0 {
                 Ok(temperature)
             } else {
@@ -164,7 +167,7 @@ pub fn minimize_replica(
             } else if delta >= 0.0 {
                 1.0
             } else {
-                delta.exp()
+                rgsafemath_core::exp_certified(delta)
             };
             if urand(&mut rng) < swap_probability {
                 pos.swap(i, i + 1);

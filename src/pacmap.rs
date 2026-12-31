@@ -113,8 +113,8 @@ pub fn pacmap_embed(
             }
         }
         let t = (step + 1) as f64;
-        let bc1 = 1.0 - BETA1.powf(t);
-        let bc2 = 1.0 - BETA2.powf(t);
+        let bc1 = 1.0 - rgsafemath_core::pow_certified(BETA1, t);
+        let bc2 = 1.0 - rgsafemath_core::pow_certified(BETA2, t);
         for i in 0..n {
             for h in 0..opts.lowdim {
                 let g = grad[(i, h)];
@@ -289,6 +289,7 @@ fn build_pairs(dist: ArrayView2<f64>, k: usize, n_mid: usize, n_far: usize) -> R
 }
 
 #[cfg(test)]
+#[allow(clippy::disallowed_methods)]
 mod tests {
     use super::*;
     use crate::metric::Euclid;

@@ -10,7 +10,9 @@ use ndarray::{ArrayView1, ArrayView2};
 use crate::error::{LandfoldError, Result};
 use crate::metric::stable_euclid;
 use crate::transfer::Transfer;
-use rgsafemath_core::{Sum2, blue_norm2, sum2};
+use rgsafemath_core::{
+    Sum2, blue_norm2, exp_certified, hypot_certified, ln_certified, ln1p_certified, sum2,
+};
 
 /// Quantiles and the CDF-knee suggestion for `--fun-hd` / `--fun-ld`.
 #[derive(Clone, Copy, Debug)]
@@ -252,14 +254,14 @@ fn map_alpha(
         let mut loss = Sum2::new();
         let scale = alpha.sqrt();
         for &(d0, along) in pair_b {
-            let d = d0.hypot(scale * along);
+            let d = hypot_certified(d0, scale * along);
             let f = tfun.f(d).clamp(1e-12, 1.0 - 1e-12);
-            loss.add(-f.ln());
+            loss.add(-ln_certified(f));
         }
         for &(d0, along) in pair_w {
-            let d = d0.hypot(scale * along);
+            let d = hypot_certified(d0, scale * along);
             let f = tfun.f(d).clamp(1e-12, 1.0 - 1e-12);
-            loss.add(-(-f).ln_1p());
+            loss.add(-ln1p_certified(-f));
         }
         let mut v = loss.value();
         if !v.is_finite() {
@@ -276,7 +278,7 @@ fn map_alpha(
     }
     let mut post = vec![0.0; NGRID];
     for g in 0..NGRID {
-        post[g] = (-(nll[g] - best_v)).exp();
+        post[g] = exp_certified(-(nll[g] - best_v));
     }
     let z = sum2(&post);
     if !(z > 0.0 && z.is_finite()) {

@@ -250,6 +250,7 @@ pub fn read_trajectory_batch(path: &Path) -> Result<FrameBatch> {
 }
 
 #[cfg(test)]
+#[allow(clippy::disallowed_methods)]
 mod tests {
     use super::*;
     use readcon_core::types::ConFrameBuilder;
