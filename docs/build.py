@@ -13,6 +13,8 @@
 # ///
 """Export the Org-mode manual to RST and build the HTML documentation."""
 import argparse
+import hashlib
+import json
 import os
 from pathlib import Path
 import re
@@ -33,7 +35,7 @@ DOCS = Path(__file__).resolve().parent
 ROOT = DOCS.parent
 
 
-def _build_llms_full(out_dir: Path, base_url: str) -> str:
+def _build_full_manual(out_dir: Path, base_url: str) -> str:
     """Keep figures, resolved substitutions and citations in the text manual."""
     parts = [(DOCS / "llms.txt").read_text(encoding="utf-8").strip()]
     pages = (DOCS / "orgmode").glob("*.org")
@@ -178,7 +180,73 @@ def main():
             check=True,
         )
         (out_dir / "llms-full.txt").write_text(
-            _build_llms_full(out_dir, args.base_url), encoding="utf-8"
+            _build_full_manual(out_dir, args.base_url), encoding="utf-8"
+        )
+        base_url = args.base_url.rstrip("/")
+        link_header = ", ".join(
+            [
+                '</llms.txt>; rel="alternate"; type="text/markdown"',
+                '</llms-full.txt>; rel="alternate"; type="text/markdown"',
+                '</.well-known/agent-skills/index.json>; rel="service-doc"; type="application/json"',
+                '</sitemap.xml>; rel="sitemap"; type="application/xml"',
+            ]
+        )
+        (out_dir / "_headers").write_text(
+            "/*\n"
+            "  Vary: Accept\n"
+            f"  Link: {link_header}\n\n"
+            "/llms.txt\n"
+            "  Content-Type: text/markdown; charset=utf-8\n"
+            "  Access-Control-Allow-Origin: *\n"
+            "  Cache-Control: public, max-age=3600\n\n"
+            "/llms-full.txt\n"
+            "  Content-Type: text/markdown; charset=utf-8\n"
+            "  Access-Control-Allow-Origin: *\n"
+            "  Cache-Control: public, max-age=3600\n\n"
+            "/.well-known/agent-skills/index.json\n"
+            "  Content-Type: application/json; charset=utf-8\n"
+            "  Access-Control-Allow-Origin: *\n"
+            "  Cache-Control: public, max-age=3600\n",
+            encoding="utf-8",
+        )
+        skills = []
+        for name, rel_path, description in (
+            (
+                "landfold-guide",
+                "llms.txt",
+                "Concise CLI reference, sketch-map and PHATE embedding workflows for landfold.",
+            ),
+            (
+                "landfold-full-reference",
+                "llms-full.txt",
+                "Complete concatenated landfold documentation manual in Markdown.",
+            ),
+        ):
+            file_path = out_dir / rel_path
+            if file_path.is_file():
+                digest = hashlib.sha256(file_path.read_bytes()).hexdigest()
+                skills.append(
+                    {
+                        "name": name,
+                        "type": "guide",
+                        "description": description,
+                        "url": f"{base_url}/{rel_path}",
+                        "digest": f"sha256:{digest}",
+                    }
+                )
+        skills_dir = out_dir / ".well-known" / "agent-skills"
+        skills_dir.mkdir(parents=True, exist_ok=True)
+        (skills_dir / "index.json").write_text(
+            json.dumps(
+                {
+                    "$schema": "https://schemas.agentskills.io/discovery/0.2.0/schema.json",
+                    "skills": skills,
+                },
+                ensure_ascii=False,
+                indent=2,
+            )
+            + "\n",
+            encoding="utf-8",
         )
         check_links(out_dir)
 
