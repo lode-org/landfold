@@ -664,9 +664,9 @@ impl FreeEnergy {
                         // smaller than the least positive floating point value.
                         let ratio = r / rmax;
                         let reduced = if ratio.is_normal() {
-                            -ratio.ln()
+                            -rgsafemath_core::ln_certified(ratio)
                         } else {
-                            rmax.ln() - r.ln()
+                            rgsafemath_core::ln_certified(rmax) - rgsafemath_core::ln_certified(r)
                         };
                         let value = kt * reduced;
                         if !value.is_finite() {
@@ -1119,7 +1119,7 @@ fn gauss1d(sigma: f64, extent: usize) -> Result<Vec<f64>> {
     let mut sum = 0.0;
     for i in 0..=2 * radius {
         let x = i as f64 - radius as f64;
-        let v = (-x * x / s2).exp();
+        let v = rgsafemath_core::exp_certified(-x * x / s2);
         k.push(v);
         sum += v;
     }
@@ -1313,6 +1313,7 @@ pub fn coordination_histogram(
 }
 
 #[cfg(test)]
+#[allow(clippy::disallowed_methods)]
 mod tests {
     use super::*;
     use ndarray::array;

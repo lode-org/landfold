@@ -510,12 +510,12 @@ fn fixed_step_switch(r: f64, sigma: f64, a: f64, b: f64) -> f64 {
     if !positive_finite(r, sigma, a, b) {
         return 0.0;
     }
-    let c = (2.0_f64).powf(a / b) - 1.0;
+    let c = rgsafemath_core::pow_certified(2.0_f64, a / b) - 1.0;
     if !c.is_finite() {
         return 0.0;
     }
-    let t = 1.0 + c * (r / sigma).powf(a);
-    let out = 1.0 - t.powf(-b / a);
+    let t = 1.0 + c * rgsafemath_core::pow_certified(r / sigma, a);
+    let out = 1.0 - rgsafemath_core::pow_certified(t, -b / a);
     if out.is_finite() { out } else { 0.0 }
 }
 
@@ -525,13 +525,16 @@ fn fixed_step_switch_deriv(r: f64, sigma: f64, a: f64, b: f64) -> f64 {
     if !positive_finite(r, sigma, a, b) {
         return 0.0;
     }
-    let c = (2.0_f64).powf(a / b) - 1.0;
+    let c = rgsafemath_core::pow_certified(2.0_f64, a / b) - 1.0;
     if !c.is_finite() {
         return 0.0;
     }
     let u = r / sigma;
-    let term = 1.0 + c * u.powf(a);
-    let out = (b / sigma) * c * u.powf(a - 1.0) * term.powf(-b / a - 1.0);
+    let term = 1.0 + c * rgsafemath_core::pow_certified(u, a);
+    let out = (b / sigma)
+        * c
+        * rgsafemath_core::pow_certified(u, a - 1.0)
+        * rgsafemath_core::pow_certified(term, -b / a - 1.0);
     if out.is_finite() { out } else { 0.0 }
 }
 
@@ -688,6 +691,7 @@ pub fn farthest_point_landmarks_from_distances(
 }
 
 #[cfg(test)]
+#[allow(clippy::disallowed_methods)]
 mod tests {
 
     use super::*;

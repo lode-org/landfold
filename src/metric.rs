@@ -6,7 +6,9 @@
 //! Csanyi, *Phys. Rev. B* **87**, 184115 (2013),
 //! <https://doi.org/10.1103/PhysRevB.87.184115>.
 
-use rgsafemath_core::{Sum2, angle_rad, blue_norm2, dot2};
+use rgsafemath_core::{
+    Sum2, angle_rad, blue_norm2, dot2, hypot_certified, ln_certified, sincos_certified,
+};
 
 use crate::error::{LandfoldError, Result};
 
@@ -70,7 +72,7 @@ pub(crate) fn norm_of(deltas: impl Iterator<Item = f64>) -> f64 {
         block[used] = delta;
         used += 1;
         if used == block.len() {
-            length = length.hypot(blue_norm2(&block));
+            length = hypot_certified(length, blue_norm2(&block));
             used = 0;
         }
     }
@@ -78,7 +80,7 @@ pub(crate) fn norm_of(deltas: impl Iterator<Item = f64>) -> f64 {
     if length == 0.0 {
         tail
     } else {
-        length.hypot(tail)
+        hypot_certified(length, tail)
     }
 }
 
@@ -178,7 +180,7 @@ impl Metric for Stretch {
             projection.add_prod(delta, u);
             delta
         }));
-        length.hypot(self.alpha.sqrt() * projection.value())
+        hypot_certified(length, self.alpha.sqrt() * projection.value())
     }
 }
 
@@ -388,7 +390,7 @@ impl Metric for Sphere {
         for (angles, output) in [(a, &mut *x), (b, &mut *y)] {
             let mut radius = 1.0;
             for (i, &angle) in angles.iter().enumerate() {
-                let (sin, cos) = periodic_phase(angle, self.periods[i]).sin_cos();
+                let (sin, cos) = sincos_certified(periodic_phase(angle, self.periods[i]));
                 output[i] = radius * cos;
                 radius *= sin;
             }
@@ -482,7 +484,11 @@ pub struct Dot;
 impl Metric for Dot {
     fn dist_unchecked(&self, a: &[f64], b: &[f64]) -> f64 {
         let acc = dot2(a, b);
-        if acc <= 0.0 { f64::INFINITY } else { -acc.ln() }
+        if acc <= 0.0 {
+            f64::INFINITY
+        } else {
+            -ln_certified(acc)
+        }
     }
 }
 

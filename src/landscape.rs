@@ -70,7 +70,7 @@ fn knn_affinity(
         for &(d, j) in neigh.iter().take(opts.knn) {
             let de = (energy[i] - energy[j]).abs();
             let cost = de + opts.lambda * d;
-            let w = (-cost / opts.temperature).exp();
+            let w = rgsafemath_core::exp_certified(-cost / opts.temperature);
             let a = i * n + j;
             let b = j * n + i;
             if affinity[a] == 0.0 && affinity[b] == 0.0 {
@@ -110,7 +110,7 @@ pub fn landscape_committor(
                 continue;
             }
             let de = (energy[j] - energy[i]).max(0.0);
-            let w = (-de / opts.temperature).exp();
+            let w = rgsafemath_core::exp_certified(-de / opts.temperature);
             p[i * n + j] = w;
             row += w;
         }

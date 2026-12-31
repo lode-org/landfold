@@ -102,20 +102,27 @@ impl Transfer {
         }
         Self::from_parts(
             TransferMode::XSigmoid,
-            vec![1.0 / sigma, 2.0_f64.powf(a / b) - 1.0, a, b, -b / a],
+            vec![
+                1.0 / sigma,
+                rgsafemath_core::pow_certified(2.0_f64, a / b) - 1.0,
+                a,
+                b,
+                -b / a,
+            ],
         )
     }
 
     /// Regularised incomplete-gamma sigmoid. Arguments `(sigma, n)`.
     ///
-    /// `P(n/2, (x/(sigma sqrt(2)))^2)` via a series / continued-fraction Q.
+    /// `P(n/2, (x/(sigma sqrt(2)))^2)` via `rgsafemath_core::gamma_inc_certified`.
     pub fn gamma(sigma: f64, n: f64) -> Result<Self> {
         if !(sigma.is_finite() && sigma > 0.0) || !(n.is_finite() && n >= 1.0) {
             return Err(LandfoldError::TransferParams(
                 "gamma needs sigma > 0 and n >= 1",
             ));
         }
-        let normalizer = 2.0 / gamma_half(n * 0.5);
+        let normalizer =
+            2.0 * rgsafemath_core::exp_certified(-rgsafemath_core::ln_gamma_certified(n * 0.5));
         if !normalizer.is_finite() || normalizer <= 0.0 {
             return Err(LandfoldError::TransferParams(
                 "gamma shape has no finite positive normalization",
@@ -150,7 +157,7 @@ impl Transfer {
             return Err(LandfoldError::TransferParams("asinh sigma must be > 0"));
         }
         let inv = 1.0 / sigma;
-        let norm = 0.5 / 1.0_f64.asinh();
+        let norm = 0.5 / rgsafemath_core::asinh_certified(1.0_f64);
         if !norm.is_finite() || !(norm > 0.0) {
             return Err(LandfoldError::TransferParams(
                 "asinh normalizer is not finite",
@@ -221,12 +228,12 @@ impl Transfer {
             TransferMode::Warp,
             vec![
                 1.0 / sigma,
-                2.0_f64.powf(a_d / b_d) - 1.0,
+                rgsafemath_core::pow_certified(2.0_f64, a_d / b_d) - 1.0,
                 a_d,
                 b_d,
                 -b_d / a_d,
                 sigma,
-                2.0_f64.powf(a_ld / b_ld) - 1.0,
+                rgsafemath_core::pow_certified(2.0_f64, a_ld / b_ld) - 1.0,
                 1.0 / a_ld,
                 b_ld,
                 -a_ld / b_ld,
@@ -401,7 +408,7 @@ impl Transfer {
             }
             TransferMode::Asinh => {
                 let u = x * self.pars[0];
-                let f = u.asinh() * self.pars[1];
+                let f = rgsafemath_core::asinh_certified(u) * self.pars[1];
                 let df = self.pars[0] * self.pars[1] / (1.0 + u * u).sqrt();
                 (f, df)
             }
@@ -454,7 +461,7 @@ fn pow_exp(base: f64, exp: f64) -> f64 {
             f64::INFINITY
         }
     } else {
-        base.powf(exp)
+        rgsafemath_core::pow_certified(base, exp)
     }
 }
 
@@ -466,10 +473,10 @@ fn twoscale_fdf(pars: &[f64], x: f64) -> (f64, f64) {
         return xsigmoid_fdf(&pars[..5], x);
     }
     let u = x * pars[5];
-    let fa = u.asinh() * pars[6];
+    let fa = rgsafemath_core::asinh_certified(u) * pars[6];
     let dfa = pars[5] * pars[6] / (1.0 + u * u).sqrt();
     let u0 = sigma * pars[5];
-    let fa0 = u0.asinh() * pars[6];
+    let fa0 = rgsafemath_core::asinh_certified(u0) * pars[6];
     (fa - fa0 + 0.5, dfa)
 }
 
@@ -490,20 +497,24 @@ fn xsigmoid_fdf(pars: &[f64], x: f64) -> (f64, f64) {
 }
 
 fn warp_g(pars: &[f64], y: f64) -> f64 {
-    let sx = (1.0 - y).powf(pars[9]);
+    let sx = rgsafemath_core::pow_certified(1.0 - y, pars[9]);
     let sx = (sx - 1.0) / pars[6];
-    pars[5] * sx.powf(pars[7])
+    pars[5] * rgsafemath_core::pow_certified(sx, pars[7])
 }
 
 fn warp_dg(pars: &[f64], y: f64) -> f64 {
-    let sx = (1.0 - y).powf(-pars[9]);
+    let sx = rgsafemath_core::pow_certified(1.0 - y, -pars[9]);
     let sx = (sx - 1.0) * (y - 1.0) * pars[8];
     warp_g(pars, y) / sx
 }
 
 fn gamma_fdf(pars: &[f64], x: f64) -> (f64, f64) {
     let sx = x * pars[0];
-    let rf = 1.0 - regularised_gamma_q(pars[1] * 0.5, sx * sx);
+    let (rf, _) = if sx <= 0.0 {
+        (0.0, 1.0)
+    } else {
+        rgsafemath_core::gamma_inc_certified(pars[1] * 0.5, sx * sx)
+    };
     let rdf = if x == 0.0 {
         if pars[1] == 1.0 {
             pars[2] * pars[0]
@@ -511,91 +522,16 @@ fn gamma_fdf(pars: &[f64], x: f64) -> (f64, f64) {
             0.0
         }
     } else {
-        pars[2] * sx.powf(pars[1] - 1.0) * (-sx * sx).exp() * pars[0]
+        pars[2]
+            * rgsafemath_core::pow_certified(sx, pars[1] - 1.0)
+            * rgsafemath_core::exp_certified(-sx * sx)
+            * pars[0]
     };
     (rf, rdf)
 }
 
-/// Lanczos approximation for Gamma(z) on z > 0.
-fn gamma_half(z: f64) -> f64 {
-    // Lanczos g=7, n=9 (Gautschi).
-    const P: [f64; 9] = [
-        0.999_999_999_999_809_9,
-        676.520_368_121_885_1,
-        -1_259.139_216_722_402_8,
-        771.323_428_777_653_1,
-        -176.615_029_162_140_6,
-        12.507_343_278_686_905,
-        -0.138_571_095_265_720_12,
-        9.984_369_578_019_572e-6,
-        1.505_632_735_149_311_6e-7,
-    ];
-    if z < 0.5 {
-        return std::f64::consts::PI / ((std::f64::consts::PI * z).sin() * gamma_half(1.0 - z));
-    }
-    let z = z - 1.0;
-    let mut x = P[0];
-    for (i, &p) in P.iter().enumerate().skip(1) {
-        x += p / (z + i as f64);
-    }
-    let t = z + 7.5;
-    (2.0 * std::f64::consts::PI).sqrt() * t.powf(z + 0.5) * (-t).exp() * x
-}
-
-/// Regularised upper incomplete gamma Q(s,x) = Gamma(s,x)/Gamma(s).
-fn regularised_gamma_q(s: f64, x: f64) -> f64 {
-    if x <= 0.0 {
-        return 1.0;
-    }
-    if x < s + 1.0 {
-        1.0 - regularised_gamma_p_series(s, x)
-    } else {
-        regularised_gamma_q_cf(s, x)
-    }
-}
-
-fn regularised_gamma_p_series(s: f64, x: f64) -> f64 {
-    let mut sum = 1.0 / s;
-    let mut term = sum;
-    for n in 1..200 {
-        term *= x / (s + n as f64);
-        sum += term;
-        if term.abs() < sum.abs() * 1e-15 {
-            break;
-        }
-    }
-    (-x + s * x.ln() - gamma_half(s).ln()).exp() * sum
-}
-
-fn regularised_gamma_q_cf(s: f64, x: f64) -> f64 {
-    // Modified Lentz.
-    const FPMIN: f64 = 1e-300;
-    let mut b = x + 1.0 - s;
-    let mut c = 1.0 / FPMIN;
-    let mut d = 1.0 / b;
-    let mut h = d;
-    for i in 1..200 {
-        let an = -i as f64 * (i as f64 - s);
-        b += 2.0;
-        d = an * d + b;
-        if d.abs() < FPMIN {
-            d = FPMIN;
-        }
-        c = b + an / c;
-        if c.abs() < FPMIN {
-            c = FPMIN;
-        }
-        d = 1.0 / d;
-        let del = d * c;
-        h *= del;
-        if (del - 1.0).abs() < 1e-14 {
-            break;
-        }
-    }
-    (-x + s * x.ln() - gamma_half(s).ln()).exp() * h
-}
-
 #[cfg(test)]
+#[allow(clippy::disallowed_methods)]
 mod tests {
     use super::*;
     use approx::assert_relative_eq;

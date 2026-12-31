@@ -43,8 +43,10 @@ impl AnnealOpts {
         if self.steps == 0 {
             return Ok(1.0);
         }
-        let log_factor = (self.temp_final.ln() - self.temp_init.ln()) / self.steps as f64;
-        let factor = log_factor.exp();
+        let log_factor = (rgsafemath_core::ln_certified(self.temp_final)
+            - rgsafemath_core::ln_certified(self.temp_init))
+            / self.steps as f64;
+        let factor = rgsafemath_core::exp_certified(log_factor);
         if !factor.is_finite() || factor == 0.0 {
             return Err(crate::error::LandfoldError::Msg(
                 "annealing temperature schedule factor is not representable".into(),
@@ -90,7 +92,7 @@ pub(crate) fn metropolis_probability(current: f64, proposal: f64, temp: f64) -> 
     if log_probability.is_nan() {
         0.0
     } else {
-        log_probability.exp().min(1.0)
+        rgsafemath_core::exp_certified(log_probability).min(1.0)
     }
 }
 

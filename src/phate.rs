@@ -13,7 +13,7 @@
 
 use nalgebra::{DMatrix, SymmetricEigen};
 use ndarray::{Array1, Array2, ArrayView1, ArrayView2};
-use rgsafemath_core::blue_norm2;
+use rgsafemath_core::{blue_norm2, exp_certified, ln_certified, pow_certified};
 
 use crate::error::{LandfoldError, Result};
 use crate::mds::classical_mds;
@@ -184,8 +184,12 @@ fn alpha_kernel(dist: ArrayView2<f64>, bw: ArrayView1<f64>, decay: f64) -> Resul
                 continue;
             }
             let r = dist[(i, j)] / bw[i];
-            let e = r.powf(decay);
-            k[(i, j)] = if e >= EXP_CLIP { 0.0 } else { (-e).exp() };
+            let e = pow_certified(r, decay);
+            k[(i, j)] = if e >= EXP_CLIP {
+                0.0
+            } else {
+                exp_certified(-e)
+            };
         }
     }
     for i in 0..n {
@@ -341,7 +345,7 @@ fn auto_t(evals: &[f64], t_max: usize) -> usize {
             let mut h = 0.0;
             for &p in &powered {
                 let q = p / z + f64::EPSILON;
-                h -= q * q.ln();
+                h -= q * ln_certified(q);
             }
             entropy.push(h);
         }
@@ -418,11 +422,11 @@ fn potential_from_pt(p_t: &Array2<f64>, gamma: f64) -> Result<Array2<f64>> {
         for j in 0..n {
             let p = p_t[(i, j)].max(POT_FLOOR);
             let val = if (gamma - 1.0).abs() < 1e-12 {
-                -p.ln()
+                -ln_certified(p)
             } else if gamma.abs() < 1e-12 {
                 p.sqrt()
             } else {
-                p.powf(gamma)
+                pow_certified(p, gamma)
             };
             if !val.is_finite() {
                 return Err(LandfoldError::Msg(
@@ -487,8 +491,12 @@ fn place_one(
     let mut aff = vec![0.0; n];
     let mut zsum = 0.0;
     for j in 0..n {
-        let e = (drow[j] / eps).powf(model.decay);
-        let a = if e >= EXP_CLIP { 0.0 } else { (-e).exp() };
+        let e = pow_certified(drow[j] / eps, model.decay);
+        let a = if e >= EXP_CLIP {
+            0.0
+        } else {
+            exp_certified(-e)
+        };
         aff[j] = a;
         zsum += a;
     }
@@ -518,6 +526,7 @@ fn place_one(
 }
 
 #[cfg(test)]
+#[allow(clippy::disallowed_methods)]
 mod tests {
     use super::*;
     use crate::metric::Euclid;

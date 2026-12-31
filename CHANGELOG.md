@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [0.9.0](https://github.com/lode-org/landfold/tree/v0.9.0) - 2026-12-31
+
+- Depend on `rgsafemath-core` 0.25 and route production elementary and gamma
+  computations across transfer functions, embedding kernels, Gaussian process
+  fits, and scaling routines through certified `rgsafemath_core` kernels.
+  Enforce `clippy.toml` disallowed-methods checks against uncertified host
+  `f64` elementary methods.
+- Allow `rgmin` 2.4. A new project can take the newest `rgmin` together with
+  landfold again.
+
 ## [0.8.0](https://github.com/lode-org/landfold/tree/v0.8.0) - 2026-12-30
 
 - Depend on `rgmin` 2.3 and `eindir-core` 0.8. Another crate can now take the

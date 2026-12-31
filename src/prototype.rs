@@ -5,7 +5,7 @@
 //! row receives the label of its prototype.
 
 use ndarray::{Array2, ArrayView1, ArrayView2};
-use rgsafemath_core::{Sum2, blue_norm2};
+use rgsafemath_core::{Sum2, blue_norm2, exp_certified};
 
 use crate::error::{LandfoldError, Result};
 
@@ -402,7 +402,7 @@ fn weighted_gaussian_shift(
             for (index, prototype) in prototypes.iter().enumerate() {
                 let ratio = distance(&position, prototype) / bandwidth;
                 if ratio <= support {
-                    let weight = weights[index] * (-0.5 * ratio * ratio).exp();
+                    let weight = weights[index] * exp_certified(-0.5 * ratio * ratio);
                     denominator.add(weight);
                     for (sum, &x) in numerator.iter_mut().zip(prototype) {
                         sum.add_prod(weight, x);

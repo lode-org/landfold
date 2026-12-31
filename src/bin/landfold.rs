@@ -1,3 +1,4 @@
+#![deny(clippy::disallowed_methods)]
 //! landfold CLI: embed, project, landmarks, dist, mds, fes, describe,
 //! provenance.
 //!
