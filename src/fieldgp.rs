@@ -9,7 +9,10 @@
 
 use ndarray::{Array1, ArrayView1, ArrayView2};
 
-use rgsafemath_core::{SpdFactor, SpdFactorError, StorageOrder, Sum2, dot2};
+use rgsafemath_core::{
+    SpdFactor, SpdFactorError, StorageOrder, Sum2, dot2, exp_certified, hypot_certified,
+    ln_certified,
+};
 
 use crate::error::{LandfoldError, Result};
 use crate::metric::stable_euclid;
@@ -107,7 +110,7 @@ fn covariance_factor(x: ArrayView2<f64>, sigma_f2: f64, ell: f64, noise: f64) ->
     for i in 0..n {
         for j in 0..=i {
             let radius = stable_euclid(x.row(i).iter(), x.row(j).iter());
-            let mut kij = sigma_f2 / (radius / ell).hypot(1.0);
+            let mut kij = sigma_f2 / hypot_certified(radius / ell, 1.0);
             if i == j {
                 kij += noise;
             }
@@ -140,7 +143,9 @@ fn nll_of(
         .solve(&mut alpha, 1, StorageOrder::RowMajor)
         .map_err(not_definite)?;
     let quad = dot2(&values, &alpha);
-    Ok(0.5 * quad + 0.5 * factor.log_det() + 0.5 * (n as f64) * (2.0 * std::f64::consts::PI).ln())
+    Ok(0.5 * quad
+        + 0.5 * factor.log_det()
+        + 0.5 * (n as f64) * ln_certified(2.0 * std::f64::consts::PI))
 }
 
 /// Type-II MAP: grid on `log ℓ` with a Gaussian prior, `σ_f² = Var(y)`,
@@ -185,7 +190,7 @@ pub fn fit_imq_map(x: ArrayView2<f64>, y: ArrayView1<f64>) -> Result<FieldGp> {
     if !(span > 0.0) {
         return Err(LandfoldError::Msg("field GP inputs are coincident".into()));
     }
-    let mu = span.ln() - 1.0;
+    let mu = ln_certified(span) - 1.0;
     let tau = 1.0;
     let mut best = FieldGp {
         sigma_f2,
@@ -195,7 +200,7 @@ pub fn fit_imq_map(x: ArrayView2<f64>, y: ArrayView1<f64>) -> Result<FieldGp> {
     };
     for k in 0..25 {
         let log_ell = mu - 2.0 + 4.0 * (k as f64) / 24.0;
-        let ell = log_ell.exp();
+        let ell = exp_certified(log_ell);
         let nll = nll_of(x, y, sigma_f2, ell, noise)?;
         let map = nll + 0.5 * ((log_ell - mu) / tau).powi(2);
         if map < best.nll {
@@ -238,7 +243,7 @@ pub fn predict_imq(
     for s in 0..m {
         for i in 0..n {
             let radius = stable_euclid(x_train.row(i).iter(), x_star.row(s).iter());
-            ks[i] = model.sigma_f2 / (radius / model.ell).hypot(1.0);
+            ks[i] = model.sigma_f2 / hypot_certified(radius / model.ell, 1.0);
         }
         mean[s] = dot2(&ks, &alpha);
         let mut v = ks.clone();
@@ -262,6 +267,7 @@ pub fn predict_imq(
 }
 
 #[cfg(test)]
+#[allow(clippy::disallowed_methods)]
 mod tests {
     use super::*;
     use ndarray::array;

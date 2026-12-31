@@ -269,7 +269,7 @@ fn landmarks_resample(
         let mut tot = 0.0;
         for (j, acc) in mdlist.iter().enumerate() {
             let w = weights.map(|ww| ww[j]).unwrap_or(1.0);
-            let term = w * acc.powf(-gamma);
+            let term = w * rgsafemath_core::pow_certified(*acc, -gamma);
             if !term.is_finite() {
                 return Err(LandfoldError::Msg("resample weight overflowed".into()));
             }
@@ -282,7 +282,7 @@ fn landmarks_resample(
         let mut pick = 0usize;
         for j in 0..n {
             let w = weights.map(|ww| ww[j]).unwrap_or(1.0);
-            sel -= w * mdlist[j].powf(-gamma);
+            sel -= w * rgsafemath_core::pow_certified(mdlist[j], -gamma);
             if sel < 0.0 {
                 pick = j;
                 break;
@@ -410,7 +410,7 @@ fn update_inv_pow(
         let term = if dist == 0.0 {
             1.0e200
         } else {
-            dist.powf(-gamma)
+            rgsafemath_core::pow_certified(dist, -gamma)
         };
         if !term.is_finite() {
             return Err(LandfoldError::Msg(
@@ -607,7 +607,11 @@ pub fn voronoi_weights(
     }
     let mut tw = 0.0;
     for w in &mut acc {
-        *w = if *w > 0.0 { w.powf(wgamma) } else { 0.0 };
+        *w = if *w > 0.0 {
+            rgsafemath_core::pow_certified(*w, wgamma)
+        } else {
+            0.0
+        };
         if !w.is_finite() {
             return Err(LandfoldError::Msg(
                 "Voronoi weight exponentiation overflowed".into(),

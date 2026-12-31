@@ -395,7 +395,7 @@ fn cross_distances(left: ArrayView2<f64>, right: ArrayView2<f64>) -> Result<Arra
                         "DECAF descriptor difference overflowed".into(),
                     ));
                 }
-                distance = distance.hypot(delta);
+                distance = rgsafemath_core::hypot_certified(distance, delta);
             }
             if !distance.is_finite() {
                 return Err(LandfoldError::Msg(
@@ -510,7 +510,7 @@ fn smeared_bandwidth(points: ArrayView2<f64>, sigma: f64, rule: GapRule) -> Resu
         let upper = x + kernel_cutoff;
         *value = distances[kernel_window(&distances, lower, upper)]
             .iter()
-            .map(|distance| (-0.5 * ((x - distance) / sigma).powi(2)).exp())
+            .map(|distance| rgsafemath_core::exp_certified(-0.5 * ((x - distance) / sigma).powi(2)))
             .sum();
     }
     if rule == GapRule::FirstMinimum {
@@ -729,14 +729,13 @@ fn fuzzy_memberships(
     for i in 0..points.nrows() {
         let mut total = 0.0;
         for class in 0..centers.nrows() {
-            let scaled_distance = points
-                .row(i)
-                .iter()
-                .zip(centers.row(class))
-                .fold(0.0_f64, |norm, (point, center)| {
-                    norm.hypot((point - center) / bandwidth)
-                });
-            let weight = (-0.5 * scaled_distance.powi(2)).exp();
+            let scaled_distance = points.row(i).iter().zip(centers.row(class)).fold(
+                0.0_f64,
+                |norm, (point, center)| {
+                    rgsafemath_core::hypot_certified(norm, (point - center) / bandwidth)
+                },
+            );
+            let weight = rgsafemath_core::exp_certified(-0.5 * scaled_distance.powi(2));
             memberships[(i, class)] = weight;
             total += weight;
         }
@@ -808,6 +807,7 @@ fn medoid_representatives(
 }
 
 #[cfg(test)]
+#[allow(clippy::disallowed_methods)]
 mod tests {
     use super::*;
     use ndarray::array;
