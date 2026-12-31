@@ -206,46 +206,83 @@ def main():
             "/.well-known/agent-skills/index.json\n"
             "  Content-Type: application/json; charset=utf-8\n"
             "  Access-Control-Allow-Origin: *\n"
+            "  Cache-Control: public, max-age=3600\n\n"
+            "/.well-known/agent-skills/landfold/SKILL.md\n"
+            "  Content-Type: text/markdown; charset=utf-8\n"
+            "  Access-Control-Allow-Origin: *\n"
+            "  Cache-Control: public, max-age=3600\n\n"
+            "/.well-known/security.txt\n"
+            "  Content-Type: text/plain; charset=utf-8\n"
+            "  Access-Control-Allow-Origin: *\n"
             "  Cache-Control: public, max-age=3600\n",
             encoding="utf-8",
         )
-        skills = []
-        for name, rel_path, description in (
-            (
-                "landfold-guide",
-                "llms.txt",
-                "Concise CLI reference, sketch-map and PHATE embedding workflows for landfold.",
-            ),
-            (
-                "landfold-full-reference",
-                "llms-full.txt",
-                "Complete concatenated landfold documentation manual in Markdown.",
-            ),
-        ):
-            file_path = out_dir / rel_path
-            if file_path.is_file():
-                digest = hashlib.sha256(file_path.read_bytes()).hexdigest()
-                skills.append(
-                    {
-                        "name": name,
-                        "type": "guide",
-                        "description": description,
-                        "url": f"{base_url}/{rel_path}",
-                        "digest": f"sha256:{digest}",
-                    }
-                )
+        skill_slug = "landfold"
+        skill_desc = (
+            "Look up landfold CLI reference, sketch-map and PHATE embedding workflows, "
+            "and manifold dimensionality reduction guides."
+        )
+        skill_md = "\n".join(
+            [
+                "---",
+                f"name: {skill_slug}",
+                f"description: {skill_desc}",
+                "version: 1.0.0",
+                "---",
+                "",
+                "# landfold Guide",
+                "",
+                "Use this skill when running sketch-map, PHATE, or manifold embedding workflows with landfold.",
+                "",
+                "## Discovery endpoints",
+                "",
+                f"- Concise guide: `{base_url}/llms.txt`",
+                f"- Full manual: `{base_url}/llms-full.txt`",
+                f"- Security contact (RFC 9116): `{base_url}/.well-known/security.txt`",
+                f"- XML sitemap: `{base_url}/sitemap.xml`",
+                "",
+                "## Content negotiation",
+                "",
+                f"Request public pages on `{base_url}/` with `Accept: text/markdown` to receive Markdown with `x-markdown-tokens`, `Vary: Accept`, `Content-Signal`, and RFC 8288 `Link` headers.",
+                "",
+            ]
+        )
         skills_dir = out_dir / ".well-known" / "agent-skills"
-        skills_dir.mkdir(parents=True, exist_ok=True)
+        skill_dir = skills_dir / skill_slug
+        skill_dir.mkdir(parents=True, exist_ok=True)
+        skill_path = skill_dir / "SKILL.md"
+        skill_path.write_text(skill_md, encoding="utf-8")
+        digest = hashlib.sha256(skill_path.read_bytes()).hexdigest()
         (skills_dir / "index.json").write_text(
             json.dumps(
                 {
                     "$schema": "https://schemas.agentskills.io/discovery/0.2.0/schema.json",
-                    "skills": skills,
+                    "skills": [
+                        {
+                            "name": skill_slug,
+                            "type": "skill-md",
+                            "description": skill_desc,
+                            "url": f"{base_url}/.well-known/agent-skills/{skill_slug}/SKILL.md",
+                            "digest": f"sha256:{digest}",
+                        }
+                    ],
                 },
                 ensure_ascii=False,
                 indent=2,
             )
             + "\n",
+            encoding="utf-8",
+        )
+        (out_dir / ".well-known" / "security.txt").write_text(
+            "\n".join(
+                [
+                    "Contact: mailto:rgoswami@ieee.org",
+                    "Expires: 2027-12-31T23:59:59.000Z",
+                    "Preferred-Languages: en",
+                    f"Canonical: {base_url}/.well-known/security.txt",
+                    "",
+                ]
+            ),
             encoding="utf-8",
         )
         check_links(out_dir)
