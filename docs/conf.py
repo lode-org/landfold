@@ -55,6 +55,7 @@ html_theme_options = {
     "github_url": "https://github.com/lode-org/landfold",
     "accent_color": "teal",
     "dark_code": True,
+    "og_image_url": "https://landfold.rgoswami.me/_images/lj38_committor-web.png",
     "nav_links": [
         {"title": "Getting started", "url": "getting-started"},
         {"title": "Specification", "url": "spec"},
@@ -92,6 +93,7 @@ html_context = {
     "source_repo": "landfold",
     "source_version": "main",
     "source_docs_path": "/docs/orgmode/",
+    "software_version": version,
 }
 
 html_sidebars = {
@@ -182,8 +184,24 @@ def _preview_html(app, _page, _template, context, _tree):
     context["body"] = body
 
 
+_DEFAULT_DESCRIPTION = (
+    "landfold is a Rust library, CLI, and Python extension for sigmoid-distance "
+    "sketch-map embedding of high-dimensional molecular data."
+)
+_DEFAULT_COVER = "https://landfold.rgoswami.me/_images/lj38_committor-web.png"
+
+
+def _seo_defaults(app, pagename, templatename, context, doctree):
+    """Populate default description and cover image so Shibuya emits large cards."""
+    meta = dict(context.get("meta") or {})
+    meta.setdefault("description", _DEFAULT_DESCRIPTION)
+    meta.setdefault("cover", _DEFAULT_COVER)
+    context["meta"] = meta
+
+
 def setup(app):
     app.connect("env-updated", _register_previews)
     app.connect("html-page-context", _preview_html)
     app.connect("doctree-resolved", _keep_content_ids)
     app.connect("html-page-context", _edit_org_source, priority=900)
+    app.connect("html-page-context", _seo_defaults, priority=900)
