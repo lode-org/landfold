@@ -1,3 +1,29 @@
 <meta name="color-scheme" content="light dark">
+<meta property="og:site_name" content="landfold">
+<meta name="twitter:title" content="{{ (title or docstitle)|striptags|e }}">
+<meta name="twitter:description" content="{{ (meta.description if (meta and meta.description) else 'landfold is a Rust library, CLI, and Python extension for sigmoid-distance sketch-map embedding of high-dimensional molecular data.')|e }}">
+<meta name="twitter:image" content="https://landfold.rgoswami.me/_images/lj38_committor-web.png">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareSourceCode",
+  "@id": "https://landfold.rgoswami.me/#software",
+  "name": "landfold",
+  "description": "landfold is a Rust library, CLI, and Python extension for sigmoid-distance sketch-map embedding of high-dimensional molecular data.",
+  "url": "https://landfold.rgoswami.me/",
+  "image": "https://landfold.rgoswami.me/_images/lj38_committor-web.png",
+  "codeRepository": "https://github.com/lode-org/landfold",
+  "license": "https://spdx.org/licenses/MIT",
+  "version": {{ software_version | tojson }},
+  "programmingLanguage": ["Rust", "Python"],
+  "author": {
+    "@type": "Person",
+    "@id": "https://research.rgoswami.me/#person",
+    "name": "Rohit Goswami",
+    "url": "https://research.rgoswami.me/",
+    "identifier": "https://orcid.org/0000-0002-2393-8056"
+  }
+}
+</script>
 <script defer src="https://antics-api.turtletech.us/antics.js" data-token="a2d510f09ff8490ea630f19da6b77050" data-errors="true"></script>
 <script defer src="https://snapper.turtletech.us/sembr.js" data-sembr-engine="wasm"></script>
