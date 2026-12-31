@@ -949,7 +949,7 @@ dependencies = [
 
 [[package]]
 name = "landfold"
-version = "0.8.1"
+version = "0.9.0"
 dependencies = [
  "approx",
  "clap",
@@ -966,7 +966,7 @@ dependencies = [
  "rgdesc-core",
  "rgmin",
  "rgpot-core",
- "rgsafemath-core 0.20.5",
+ "rgsafemath-core 0.25.0",
  "serde_json",
  "sha2",
  "thiserror 2.0.21",
@@ -1794,9 +1794,9 @@ checksum = "6cc4efdfba0fa86351d364f5c4a5f55ec799bef11985ba9276b6e434c4eda981"
 
 [[package]]
 name = "rgsafemath-core"
-version = "0.20.5"
+version = "0.25.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d98fcfe8ce509e7790e9531b4ae31916823236e85e40fde367d242d6907b520e"
+checksum = "43ec77f7911ad9d06700d6acd963b703a9636a9fc014779504ad89495042a2ef"
 
 [[package]]
 name = "rustc-hash"
