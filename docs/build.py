@@ -193,28 +193,81 @@ def main():
         )
         (out_dir / "_headers").write_text(
             "/*\n"
+            "  Strict-Transport-Security: max-age=63072000; includeSubDomains; preload\n"
+            "  X-Content-Type-Options: nosniff\n"
+            "  X-Frame-Options: DENY\n"
+            "  Referrer-Policy: strict-origin-when-cross-origin\n"
+            "  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()\n"
+            "  Cross-Origin-Opener-Policy: same-origin\n"
+            "  Cross-Origin-Resource-Policy: same-origin\n"
+            "  No-Vary-Search: params\n"
+            "  Content-Signal: search=yes, ai-input=yes, ai-train=yes\n"
             "  Vary: Accept\n"
             f"  Link: {link_header}\n\n"
             "/llms.txt\n"
             "  Content-Type: text/markdown; charset=utf-8\n"
             "  Access-Control-Allow-Origin: *\n"
+            "  ! Cross-Origin-Resource-Policy\n"
+            "  Cross-Origin-Resource-Policy: cross-origin\n"
             "  Cache-Control: public, max-age=3600\n\n"
             "/llms-full.txt\n"
             "  Content-Type: text/markdown; charset=utf-8\n"
             "  Access-Control-Allow-Origin: *\n"
+            "  ! Cross-Origin-Resource-Policy\n"
+            "  Cross-Origin-Resource-Policy: cross-origin\n"
             "  Cache-Control: public, max-age=3600\n\n"
             "/.well-known/agent-skills/index.json\n"
             "  Content-Type: application/json; charset=utf-8\n"
             "  Access-Control-Allow-Origin: *\n"
+            "  ! Cross-Origin-Resource-Policy\n"
+            "  Cross-Origin-Resource-Policy: cross-origin\n"
             "  Cache-Control: public, max-age=3600\n\n"
             "/.well-known/agent-skills/landfold/SKILL.md\n"
             "  Content-Type: text/markdown; charset=utf-8\n"
             "  Access-Control-Allow-Origin: *\n"
+            "  ! Cross-Origin-Resource-Policy\n"
+            "  Cross-Origin-Resource-Policy: cross-origin\n"
             "  Cache-Control: public, max-age=3600\n\n"
             "/.well-known/security.txt\n"
             "  Content-Type: text/plain; charset=utf-8\n"
             "  Access-Control-Allow-Origin: *\n"
-            "  Cache-Control: public, max-age=3600\n",
+            "  ! Cross-Origin-Resource-Policy\n"
+            "  Cross-Origin-Resource-Policy: cross-origin\n"
+            "  Cache-Control: public, max-age=86400\n\n"
+            "/_static/*\n"
+            "  Cache-Control: public, max-age=86400, stale-while-revalidate=604800\n",
+            encoding="utf-8",
+        )
+        (out_dir / "_routes.json").write_text(
+            json.dumps(
+                {
+                    "version": 1,
+                    "include": ["/*"],
+                    "exclude": [
+                        "/_static/*",
+                        "/_images/*",
+                        "/_sources/*",
+                        "/_downloads/*",
+                        "/downloads/*",
+                        "/robots.txt",
+                        "/sitemap.xml",
+                        "/llms.txt",
+                        "/llms-full.txt",
+                        "/searchindex.js",
+                        "/objects.inv",
+                        "/*.css",
+                        "/*.js",
+                        "/*.png",
+                        "/*.svg",
+                        "/*.ico",
+                        "/*.woff2",
+                        "/.well-known/agent-skills/*",
+                        "/.well-known/security.txt",
+                    ],
+                },
+                indent=2,
+            )
+            + "\n",
             encoding="utf-8",
         )
         skill_slug = "landfold"
@@ -273,16 +326,38 @@ def main():
             + "\n",
             encoding="utf-8",
         )
+        security_lines = (
+            [
+                "-----BEGIN PGP SIGNED MESSAGE-----",
+                "Hash: SHA512",
+                "",
+                "Contact: mailto:rgoswami@ieee.org",
+                "Expires: 2027-12-31T23:59:59.000Z",
+                "Encryption: openpgp4fpr:74b1f67d8e43a94a755407689ccce36402cb49a6",
+                "Preferred-Languages: en",
+                "Canonical: https://landfold.rgoswami.me/.well-known/security.txt",
+                "",
+                "-----BEGIN PGP SIGNATURE-----",
+                "",
+                "iHUEARYKAB0WIQTLWnIjE7Jxfx+YNxaG0nKo6W94UwUCazcNlAAKCRCG0nKo6W94",
+                "UzuFAP91AjhmhpGvQJ9yFQ4gITIk4QxntgnQrLjhf3D0EarbQwD9H8OdV87p8rw9",
+                "emp3NLMRGWNczyzrtEwGDtBHFt6F9gk=",
+                "=RBZJ",
+                "-----END PGP SIGNATURE-----",
+                "",
+            ]
+            if base_url == "https://landfold.rgoswami.me"
+            else [
+                "Contact: mailto:rgoswami@ieee.org",
+                "Expires: 2027-12-31T23:59:59.000Z",
+                "Encryption: openpgp4fpr:74b1f67d8e43a94a755407689ccce36402cb49a6",
+                "Preferred-Languages: en",
+                f"Canonical: {base_url}/.well-known/security.txt",
+                "",
+            ]
+        )
         (out_dir / ".well-known" / "security.txt").write_text(
-            "\n".join(
-                [
-                    "Contact: mailto:rgoswami@ieee.org",
-                    "Expires: 2027-12-31T23:59:59.000Z",
-                    "Preferred-Languages: en",
-                    f"Canonical: {base_url}/.well-known/security.txt",
-                    "",
-                ]
-            ),
+            "\n".join(security_lines),
             encoding="utf-8",
         )
         check_links(out_dir)
