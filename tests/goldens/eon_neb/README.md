@@ -28,5 +28,5 @@ The client was built with `-Dwith_rgmin=enabled` and rgmin at commit
 `d5c80fb682c5c91145b6e8622b4d0da71c50e900`.
 
 `results_without_rgmin.dat` comes from the client in the `eon-akmc` 3.8.0
-wheel, for the same input without the line `opt_backend`. That client has no
-rgmin, so its stamp has no protocol and no ABI.
+wheel, for the same input without the line `opt_backend`. That client omits
+rgmin, so its provenance record leaves out protocol and ABI fields.

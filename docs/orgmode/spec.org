@@ -1,4 +1,4 @@
-#+TITLE: landfold specification
+#+TITLE: Landfold specification
 #+FILETAGS: :landfold:spec:
 #+DATE: <2026-08-19 Wed>
 #+DESCRIPTION: Transfer, metrics, stress, solvers, FES
@@ -6,27 +6,28 @@
 
 * Representation stack
 
-Ceriotti (PNAS 2011, Appendix / pairwise-distance figure) plotted
-\(P(D)\) for molecular configurations and *observed* a short-\(r\)
-thermal lobe (Gaussian in \(D\)) sitting against a long-\(r\)
-uniform-in-\(D\) tail. From that histogram he treated a globally
-isometric 2-D MDS of the raw distances as a bad fit for those data.
-That is an empirical remark about those histograms, not a theorem
-that isometric MDS is impossible.
+Ceriotti (*Proceedings of the National Academy of Sciences* 2011, Appendix /
+pairwise-distance figure) plotted \(P(D)\) for molecular configurations and
+*observed* a short-\(r\) thermal lobe (Gaussian in \(D\)) sitting against a
+long-\(r\) uniform-in-\(D\) tail. He then treated globally isometric 2-D
+multidimensional scaling (MDS) of raw distances as a poor fit for those
+configurations. That empirical remark concerns those histograms rather than
+proving isometric MDS impossible.
 
 The published sketch-map answer is the sigmoid transfer plus the
 =dimred= / =dimproj= / =dimlandmark= / =dimdist= workflow
 (identity MDS preopt, mix-down =-imix=, pointwise =-grid= / =-gopt=,
 Gonzalez landmarks, joint \(P(D,d)\)). Extra transfers (=imq=,
-=ms=) stay in the parser; they are not a replacement until a
-figure beats the Ceriotti panels on the same data.
+=ms=) remain optional parser arms until a figure outperforms the Ceriotti
+panels on the same data.
 
-=landfold dist --suggest= reads \(\sigma\) off the CDF knee
-(JCTC 2013 Appendix A). Stretch \(\alpha\) is the MAP of \(p(\alpha\mid\mathrm{pairs})\):
-same-class / different-class labels are Bernoulli with probability
-\(F(D(\alpha))\), flat prior on \(\alpha\ge 0\). The plug-in median
-of \((\sigma^2-D_0^2)/p^2\) drops pairs already past \(\sigma\) and
-is biased high. Torgerson / Halko rangefinder MDS
+=landfold dist --suggest= reads \(\sigma\) off the cumulative distribution
+function (CDF) knee (*J. Chem. Theory Comput.* 2013 Appendix A). Stretch
+\(\alpha\) is the maximum a posteriori (MAP) estimate of
+\(p(\alpha\mid\mathrm{pairs})\): same-class / different-class labels are
+Bernoulli with probability \(F(D(\alpha))\), flat prior on \(\alpha\ge 0\).
+The plug-in median of \((\sigma^2-D_0^2)/p^2\) drops pairs already past
+\(\sigma\) and is biased high. Torgerson / Halko rangefinder MDS
 (10.1137/090771806) remains the linearised one-shot arm.
 
 | Layer | C++ sketch-map | landfold |
@@ -39,34 +40,35 @@ is biased high. Torgerson / Halko rangefinder MDS
 | Quality visual | =dimdist= joint \(P(D,d)\) | =landfold dist --low-file= |
 | Trajectory map | (none) | =landfold embed --phate= (Moon 2019; Rohrdanz 2011 kernel) |
 
-The TSE LJ38 far Pearson of the published map is already ~0.95, so
-that sample cannot decide a non-saturating \(F\). The beta-hairpin
-landmarks (Ardevol, JCTC 2015, 10.1021/ct500950z) have published
-far Spearman ~0.18: that is the quality test.
+The transition-state ensemble (TSE) LJ38 far Pearson correlation of the
+published map already reaches ~0.95, leaving too little headroom to
+distinguish a non-saturating \(F\). The beta-hairpin landmarks (Ardevol,
+*J. Chem. Theory Comput.* 2015, 10.1021/ct500950z) have published far
+Spearman ~0.18: that is the quality test.
 
 * Transfer
 
-Generalised sigmoid (Ceriotti 2011, DOI 10.1073/pnas.1108486108):
+To preserve distance ordering across scales, Landfold implements the
+generalised sigmoid (Ceriotti 2011, Digital Object Identifier (DOI)
+10.1073/pnas.1108486108) alongside non-saturating alternatives:
 
 =F(x) = 1 - (1 + (2^{a/b}-1)(x/σ)^a )^{-b/a}=
 
 equals 1/2 at =x = σ=.
 
-Ceriotti reproduction is =sigma,a,b= or =ceriotti,sigma,a,b= (same
-=xsigmoid=). The extra non-saturating arm is =asinh,σ=:
+In contrast to the saturating sigmoid, our non-saturating arm is =asinh,σ=:
 
 =F(x) = asinh(x/σ) / (2 asinh 1)=, so =F(σ) = 1/2= and
 =F= is unbounded. Far distances stay ordered. The two-scale
 arm is =ts,σ,a,b=: Ceriotti =(σ,a,b)= on =[0,σ]= and the
 asinh tail past =σ=, matched at =F(σ)=1/2=. Optional
-=ts,σ,a,b,σ_a= uses a separate asinh scale. The extra
-MethodsX arm is =imq,σ=:
+=ts,σ,a,b,σ_a= uses a separate asinh scale. Our MethodsX arm =imq,σ= yields:
 
 =F(x) = 1 - c / sqrt(c^2 + x^2)= with =c = σ/√3=, so =F(σ) = 1/2=.
 
-The generator =(c^2 + r^2)^{-1/2}= is completely monotone
-(Schoenberg 1938); the kernel is strictly positive definite on every
-=R^d=. Example: =--fun-hd ceriotti,5,8,1 --fun-ld imq,5=.
+The generator =(c^2 + r^2)^{-1/2}= has alternating derivatives of all orders
+(Schoenberg 1938); the resulting kernel is strictly positive definite on
+every =R^d=. Example: =--fun-hd ceriotti,5,8,1 --fun-ld imq,5=.
 
 Python bindings list the same menu: =landfold.transfers()=,
 =landfold.solvers()=.
@@ -77,7 +79,12 @@ Python bindings list the same menu: =landfold.transfers()=,
 
 * Solvers
 
-| Arm | Method | Citation |
+We provide six solver arms to minimize stress \(\chi\). In contrast to the
+extra arms for stochastic, global, or bound-constrained runs,
+=Solver::Standard= reproduces the published full-pair CG baseline and
+yields the reference C++ parity scores.
+
+| Arm | Scheme | Citation |
 |-----+--------+----------|
 | Standard (default) | Polak-Ribiere CG + Brent | Polak 1969; Brent 1973 |
 | Stochastic | random pair mini-batches + Adam | Kingma and Ba 2015 |
@@ -86,36 +93,39 @@ Python bindings list the same menu: =landfold.transfers()=,
 | HiGHS | L-BFGS two-loop projected by HiGHS | Huangfu and Hall 2018; Nocedal-Wright 7.4 |
 | MDS init | Torgerson double-centre | Torgerson 1952 |
 
-=Solver::Standard= is the published full-pair CG path. Halko rangefinder
-MDS, stochastic pair search, and tensor/GEMM Euclid are extra arms and
-are only kept after the C++ oracle match.
+=Solver::Standard= is the published full-pair CG path. Landfold adds three
+extra arms: Halko rangefinder MDS, stochastic pair search, and
+tensor/general matrix multiplication (GEMM) Euclid. Each arm enters the
+suite only after matching the C++ oracle.
 
 * C++ oracle
 
-Goldens live in =tests/goldens/cpp_oracle.txt=, produced by
-=scripts/gen_cpp_goldens.sh= against the HaoZeke =addLocks= C++ tree
-(transfer f/df, pairwise Euclid/PBC, Torgerson MDS pairwise
-distances, χ/∇χ, one-point χ of a query, Gonzalez farthest-point
-indices). The C++ embedding coordinates are private, so the MDS
-block is the i<j Euclidean distances of that embedding, not the
-coordinates.
+The script =scripts/gen_cpp_goldens.sh= generates
+=tests/goldens/cpp_oracle.txt= against the HaoZeke =addLocks= C++ tree.
+This golden fixture covers transfer values and derivatives, pairwise
+Euclidean and periodic boundary condition (PBC) distances, Torgerson MDS
+pairwise distances, χ and its gradient, one-point query χ, and Gonzalez
+farthest-point indices. Because the C++ embedding coordinates stay private,
+the MDS block saves the i<j Euclidean distances of that embedding rather
+than raw coordinates.
 
 =tests/cpp_parity.rs= loads that file. A missing file is a hard fail.
 A 1e-8 shift of any compared golden is outside the match tolerance.
 
 * Package shape
 
-Single package, one =landfold= binary. =clap= is a package dependency
-because Cargo cannot mark a dep bin-only without a workspace split
-(=landfold-w1p0=). The library API does not use clap.
+Single package, one =landfold= binary. Because Cargo applies package
+dependencies across all targets inside a single crate, =clap= stays in
+=[dependencies]= (=landfold-w1p0=); library callers invoke the API without
+=clap=.
 
 * Python pin
 
 =--features python= pulls =pyo3= and =numpy= 0.29, the same minor as
-dlpk 0.4.1. dlpk's optional =pyo3= feature stays off: =pyo3-ffi= is
-=links = "python"=, so a second pyo3 major cannot coexist. Bump
-landfold only when dlpk publishes a graph that still resolves to one
-pyo3 major.
+dlpk 0.4.1. Keep dlpk's optional =pyo3= feature disabled because
+=pyo3-ffi= declares =links = "python"=, which permits only one pyo3 major
+version in the dependency graph. Bump landfold only when dlpk publishes a
+graph that still resolves to one pyo3 major.
 
 Verify on the remote builder:
 
@@ -124,7 +134,8 @@ bash scripts/check_pyo3_pin.sh
 # cargo tree -e features --features python
 #+end_src
 
-The CLI binary does not link pyo3. =landfold --help= records the pin.
+The CLI binary links pure Rust dependencies and leaves pyo3 confined to
+the Python extension. =landfold --help= records the pin.
 =Solver::Standard= remains the default full-pair CG for =embed=.
 
 * Landmarks
@@ -147,7 +158,7 @@ falls back to the nearest landmark. =--print-error= appends χ and
 the nearest-landmark HD distance. Default solver for the parent
 embedding remains =Solver::Standard= (full-pair CG).
 
-* FES
+* Free-energy surface (FES)
 
 The [[file:getting-started.org][LJ38 example]] puts two observables on one grid. A committor is
 the probability of reaching B before A from the selected configuration.
@@ -162,17 +173,17 @@ equilibrium sampling or the appropriate statistical weights.
 
 #+end_export
 
-Data adapted from M. Ceriotti, [[https://github.com/lab-cosmo/sampling-tutorial/tree/bf9b1018215102021847ffb374706defbbe0c16e/ex5][exercise 5, Statistical methods in atomistic computer simulations]] (2019).
+These LJ38 committor maps adapt data from M. Ceriotti, [[https://github.com/lab-cosmo/sampling-tutorial/tree/bf9b1018215102021847ffb374706defbbe0c16e/ex5][exercise 5, Statistical methods in atomistic computer simulations]] (2019).
 The maps, coordination histograms and rendered structures are available
 under [[https://creativecommons.org/licenses/by-sa/4.0/][CC BY-SA 4.0]].
 
-=F/kT = -ln(ρ/ρ_max)= on a 2-D histogram of the embedding
+For these 2-D maps and histograms, Landfold computes =F/kT = -ln(ρ/ρ_max)=
 (Ferrenberg and Swendsen, *Phys. Rev. Lett.* **63**, 1195 (1989),
 DOI 10.1103/PhysRevLett.63.1195). Empty bins stay empty (=None= /
 =nan=). CSV columns are =x y F rho=. SVG is a cell heatmap with an
 =F/kT= bar, darker at low F. Optional Gaussian blur of the counts,
 =floor= of ρ_max to keep one connected body, and clip to =fmax=
-match the JCTC 2013 panel class.
+match the *J. Chem. Theory Comput.* 2013 panel class.
 
 Coordination numbers of Cartesian frames (neighbours inside a cutoff)
 are the extra panel of that figure class. =landfold fes --frames

@@ -8,23 +8,24 @@
 
 [[https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/8b9739e6946cd01ffa137db6d5064d98d557aee0/landfold/lj38_committor-web.png]]
 
-The left cluster mostly reaches basin A first. The dense patch on the
-right mostly reaches B. Each cell shows the mean of column 2 in
-=ts.all=, the measured committor. A cell average of 0.5 can also arise
-from a mixture of frames close to 0 and 1. Only 68 of the 3451 individual
-frames have committors between 0.4 and 0.6 inclusive.
+The left cluster reaches basin A first for nearly all frames. The dense
+patch on the right reaches basin B first. Each cell shows the mean of
+column 2 in =ts.all=, the measured committor. A cell average of 0.5 can
+also arise from a mixture of frames close to 0 and 1. Only 68 of the 3451
+individual frames have committors between 0.4 and 0.6 inclusive.
 
-[[https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/8b9739e6946cd01ffa137db6d5064d98d557aee0/landfold/lj38_fes-web.png]]
+For those same 3451 frames, the companion occupancy map
+([[https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/8b9739e6946cd01ffa137db6d5064d98d557aee0/landfold/lj38_fes-web.png][lj38_fes-web.png]])
+colours each cell by the cost of observing it relative to the most
+populated cell. Of 6400 cells, 1208 contain frames. Because the sample is
+selected, counts alone measure relative occupancy rather than equilibrium
+free energies or transition rates. Blank cells contain zero observations.
 
-Colour here gives the cost of observing a cell relative to the most
-populated cell in this sample. Of 6400 cells, 1208 contain observations.
-The sample is selected, so counts alone cannot determine equilibrium
-free energies or transition rates. Blank cells have no data.
-
-Each number locates a separate reference structure. Its bars show
-Gaussian-weighted counts for coordination numbers 4 through 13,
-using the switching distances and width in =input.cv=. The bars overlap
-in coordination space, so their heights need not sum to 38.
+Beside those occupied and blank cells, each numbered marker locates a
+separate reference structure. Its bars show Gaussian-weighted counts for
+coordination numbers 4 through 13, using the switching distances and width
+in =input.cv=. The bars overlap in coordination space, so their heights
+need not sum to 38.
 
 * Source
 
@@ -40,10 +41,12 @@ octahedron start. =lj38.17.xyz= / =lj38.19.xyz= are metadynamics
 snapshots. =lj38_fcc.xyz= / =lj38_ico.xyz= are the two competing
 minima.
 
-The public zip and =lab-cosmo/sampling-tutorial= ship =ts.all= (the
-exercise 5.5 transition-state ensemble, 3451 frames). They do not ship
-=out.all=, the long MD used for the JCTC 2013 landscape
-(Ceriotti, Tribello, Parrinello, DOI 10.1021/ct3010563). Both figures use the available =ts.all= sample.
+The public archive distributes =ts.all= (the exercise 5.5
+transition-state ensemble (TSE), 3451 frames) alongside
+=lab-cosmo/sampling-tutorial=, leaving out =out.all=, the long MD used for
+the *J. Chem. Theory Comput.* 2013 landscape (Ceriotti, Tribello,
+Parrinello, Digital Object Identifier (DOI) 10.1021/ct3010563). Both
+figures use the available =ts.all= sample.
 The two maps and their structural insets adapt the course data under
 [[https://creativecommons.org/licenses/by-sa/4.0/][CC BY-SA 4.0]].
 
@@ -52,7 +55,7 @@ Exercise 5 parameters (verbatim):
 - high-D sigmoid =5,8,1=
 - low-D sigmoid =5,2,2=
 - =kT* = 0.168=
-- FES grid about =[-15,15]^2=
+- free-energy surface (FES) grid about =[-15,15]^2=
 
 =run.sh= auto-pads the TSE embedding. To force the course box:
 
@@ -83,7 +86,8 @@ uv run --script compose_fes.py
 uv run --script compose_committor.py
 #+end_src
 
-Open =out/lj38_fes.pdf= and =out/lj38_committor.pdf= side by side.
+After running either plotting script, open =out/lj38_fes.pdf= and
+=out/lj38_committor.pdf= side by side.
 They use the same bins and the same four reference positions. The
 first colours the bins by relative occupancy cost. The second uses
 the mean measured committor in each occupied bin.
@@ -98,11 +102,12 @@ Both =embed -w= and =project -w= read that column.
 The sample itself has ten coordinates per row.
 The =--csv-metadata= flag records the schema and thermal scale for
 =chemparseplot.parse.landfold.load_fes_csv=.
-The PNG, SVG and PDF files show the original grid with its empty bins.
+The Portable Network Graphics (PNG), SVG and PDF files show the original
+grid with its empty bins.
 =out/allrefs.proj= uses the same weighted landmarks, transfer functions
 and refinement settings as =out/ts.proj=. The four structures share a
 common viewing width. Separate xyzrender previews in =out/= use Ar as a
-drawing proxy for the Lennard-Jones sites and hide all bonds.
+drawing proxy for the Lennard-Jones sites and omit all bonds.
 
 * Compare the committors
 
@@ -153,13 +158,14 @@ second plot has a value. For a dark background use =out/grid-dark.png=,
 =out/density-dark.png= and =out/lj38_oos_chemgp-dark.png=. Both
 views of each map show the same values on the same scale.
 
-Open =out/lj38_oos_chemgp.png=. The dots locate the observations.
-The prediction extends over the whole plane. The dashed contours mark
-relative variance at 0.05, 0.50 and 0.95. A low predicted cost far from the dots
-is an extrapolation. The FCC and icosahedral labels are projections
-of the actual structures from =out/allrefs.proj=.
+Inspect =out/lj38_oos_chemgp.png= to compare those views directly. The dots
+locate the observations. The prediction extends over the whole plane. The
+dashed contours mark relative variance at 0.05, 0.50 and 0.95. A low
+predicted cost far from the dots is an extrapolation. The face-centred
+cubic (FCC) and icosahedral labels are projections of the actual structures
+from =out/allrefs.proj=.
 
-The PDF uses the same axes. The NumPy archive
+The PDF uses the same coordinate limits. The NumPy archive
 =out/lj38_oos_chemgp.npz= contains =x=, =y=, =prediction=,
 =relative_variance= and all four projected =references=.
 The variance is scaled over the displayed grid, so its contour
@@ -171,10 +177,10 @@ The course zip is a coordination-count TSE. A book of quenched
 Cartesian minima is a different sample: 4042 inherent structures,
 one row = energy then \(3N\) coordinates.
 
-That book is not embedded as n4..n13, and the field on the plane is
-not occupancy invert. The path is SOAP (or sorted internuclear pairs)
-as a .hist, landfold =asinh,sigma= on landmarks, then IDW of
-\(E-E_{\mathrm{GM}}\).
+That book uses Smooth Overlap of Atomic Positions (SOAP) or sorted
+internuclear pairs as a =.hist=, =landfold asinh,sigma= on landmarks, and
+inverse distance weighting (IDW) of \(E-E_{\mathrm{GM}}\), rather than
+n4..n13 coordinates or occupancy inversion.
 
 See [[file:../lj38-book/README.org][../lj38-book/README.org]]. Engines:
 =scripts/occ_book_soap.py=, =scripts/occ_book_soap_chi.py=.

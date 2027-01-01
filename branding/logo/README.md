@@ -1,21 +1,21 @@
-# landfold branding
+# Landfold branding
 
-Same LODE indigo / amber family as linkcell and readcon-core, different
-geometry.
+Same `lode-org` indigo / amber family as linkcell and readcon-core, with
+different geometry.
 
 **landfold** is the backronym Landscape And Nonlinear Distance
 Folding Onto Low Dimensions.
 
 ## Concept
 
-- **One sheared sheet** — the landscape, same parallelogram craft as
+- **One sheared sheet**: the landscape, same parallelogram craft as
   the linkcell cell.
-- **Amber sigmoid** — the crease: F(x) folds high-D distances onto
+- **Amber sigmoid**: the crease, where F(x) folds high-D distances onto
   the map.
-- **Two nested wells** — the two-basin surface.
-- **Pale query** — sits on the crease.
-- **Amber landmarks** — one in each well.
-- **Palette** — indigo / violet (`#1E1B4B`, `#312E81`, `#4F46E5`) +
+- **Two nested wells**: the competing-basin surface.
+- **Pale query**: sits on the crease.
+- **Amber landmarks**: one in each well.
+- **Palette**: indigo / violet (`#1E1B4B`, `#312E81`, `#4F46E5`) +
   amber (`#FBBF24`).
 
 ## Files
