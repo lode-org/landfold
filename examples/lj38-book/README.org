@@ -1,9 +1,10 @@
 #+TITLE: Where do the 64 minima go?
 
-The energy of a quenched cluster does not depend on the two coordinates
-used to display it. Its neighbours on the page do. Hold the 64 structures
-fixed and change the distance between structures. Follow the star and the
-diamond across the maps. The gap stays at 0.67605 ε.
+The energy of a quenched cluster remains invariant under the choice of two
+display coordinates, whereas its neighbours on the page change with that
+choice. Hold the 64 structures fixed and change the distance between
+structures. Follow the star and the diamond across the maps. The gap stays
+at 0.67605 ε.
 
 [[https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/894492e808e1a9bd4c1cbef15db7fb6f675a0a17/landfold/minima/pair_energy_gp-web.png]]
 
@@ -35,11 +36,13 @@ contains the 114 eigenvalues for one structure.
 
 * Change the descriptor
 
-The [[file:run.sh][driver]] embeds 20 landmarks and projects the full set onto their plane.
-The =pair= run sorts the 703 pair distances of each structure. The =soap=
-option here denotes the radial and angular histogram in this example.
-Both commands write a full-resolution PNG, a smaller web image and a PDF
-for each interpolation method.
+To compare descriptors on the same quenched set, we run the
+[[file:run.sh][driver]] to embed 20 landmarks and project all 64 structures
+onto their plane. The =soap= option computes the radial and angular
+histogram, in contrast to the =pair= run that sorts the 703 pair distances
+of each structure. Both runs yield a full-resolution Portable Network
+Graphics (PNG) image, a smaller web preview, and a PDF for each
+interpolation scheme.
 
 #+begin_src bash
 NLAND=20 KIND=pair METHOD=both bash examples/lj38-book/run.sh
@@ -74,10 +77,9 @@ distance weighting and to the other descriptors.
 * Read the fingerprints alongside the energies
 
 The [[file:../../scripts/occ_book_soap.py][fingerprint script]] can write the features without choosing a map.
-For the 38 atoms in each row of =book.min=, this example averages
-16 radial bins and 8 angular bins over the atoms. The output table
-has 24 columns. Row /i/ in the separate energy file refers to row /i/
-of the table.
+This example averages 16 radial bins and 8 angular bins over the 38 atoms
+in each row of =book.min=. The output table has 24 columns. Row /i/ in the
+separate energy file refers to row /i/ of the table.
 
 #+begin_src bash
 uv run --script scripts/occ_book_soap.py --min "$MIN" --n-atoms 38 \
@@ -120,7 +122,8 @@ both LJ38 references. The placement takes inspiration from
 
 [[https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/894492e808e1a9bd4c1cbef15db7fb6f675a0a17/landfold/minima/sheap_gp-web.png]]
 
-Energies enter this layout directly. Their separation here cannot establish the existence of two funnels independently.
+Energies enter this layout directly, so their separation here reflects the
+energy objective rather than independent evidence of two funnels.
 
 [[https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/894492e808e1a9bd4c1cbef15db7fb6f675a0a17/landfold/minima/sheap_gp.pdf][Gaussian process, PDF]] · [[https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/894492e808e1a9bd4c1cbef15db7fb6f675a0a17/landfold/minima/sheap_idw.pdf][Inverse distance weighting, PDF]]
 
@@ -136,21 +139,23 @@ the ordering of the minima collection with the lowest energy at row
 zero and the icosahedral reference at row 40. Row numbers start at
 zero. The 64-structure exercise above has its own ordering.
 
-Set =SOAP_CHI_BOOK= to the directory containing the energies,
-=SOAP_CHI_FP= to the descriptor file and =SOAP_CHI_DEST= to a new
-output directory. Run in the allocation containing the release
-executable. For an embedding from the transformed distances use
+Configure the research driver with three paths: set =SOAP_CHI_BOOK= to the
+directory containing the energies, =SOAP_CHI_FP= to the descriptor file,
+and =SOAP_CHI_DEST= to a new output directory. Run in the allocation
+containing the release executable. For an embedding from the transformed
+distances use
 
 #+begin_src sh
 SOAP_CHI_INIT=asinh uv run --script scripts/occ_book_soap_chi.py
 #+end_src
 
-The script uses =LANDFOLD= from the environment. With the variable
-unset it computes a classical multidimensional scaling embedding.
-Check =engine= in =scores.json= for the method used. The score and
-=soap_chi.xy= always refer to the embedding. Setting =SOAP_CHI_SEAT= to
-one requests a separate illustration with the icosahedral marker moved
-to a nearby minimum when the grid contains a suitable well.
+To locate the release executable for the embedding, the script reads
+=LANDFOLD= from the environment. With the variable unset it computes a
+classical multidimensional scaling embedding. Check =engine= in
+=scores.json= for the method used. The score and =soap_chi.xy= always refer
+to the embedding. Setting =SOAP_CHI_SEAT= to one requests a separate
+illustration with the icosahedral marker moved to a nearby minimum when the
+grid contains a suitable well.
 
 * Compare local order and statistical weight
 
@@ -158,7 +163,7 @@ The following scripts use the full LJ38 collection. Set =LJ38_BOOK=
 to the directory holding the collection and the projections. The
 row indices in these scripts refer to that collection.
 
-- [[file:../../scripts/occ_book_dpair.py][Sorted pair distances]] gives 703 distances per row of =lj38_0013.min=.
+- [[file:../../scripts/occ_book_dpair.py][Sorted pair distances]] computes 703 pair distances per row of the LJ38 collection =lj38_0013.min=.
   The [[file:../../scripts/occ_book_lfstruc.py][landmark comparison]] writes the distances among the landmarks
   to =D_lm.dist= and the distances to the query structures to =Q.dist=.
   Its [[file:../../scripts/occ_book_lfstruc_run.sh][driver]] reads those matrices from =WORK= and runs the executable

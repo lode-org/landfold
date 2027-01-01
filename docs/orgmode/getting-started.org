@@ -19,10 +19,11 @@ cargo build --locked --release --bins
 
 ** Check the units
 
-Two structures separated by three units along one axis and four along
-another are five units apart. Squaring those differences directly loses
-that distance for very small or very large coordinates. Landfold uses
-the scaled norm in [[https://rgsafemath.rgoswami.me/][rgsafemath]] for this calculation.
+Two structures sit three units apart along one coordinate and four along
+another, giving a Euclidean distance of five units. Squaring those
+differences directly overflows or underflows at extreme coordinate scales.
+Landfold uses the scaled norm in [[https://rgsafemath.rgoswami.me/][rgsafemath]]
+for this calculation.
 
 #+begin_src python
 import landfold as lf
@@ -40,7 +41,7 @@ enters the two reference distances for the basin coordinate.
 ** Cluster a set of descriptors
 
 Four structures sit in two close pairs. Changing the unit of length
-should leave the pairs together. Here the bandwidth is a quarter of
+should leave the pairs together. Here the kernel width is a quarter of
 the largest distance from the centre of the cloud. The first zero
 asks Landfold to combine only exact duplicates.
 
@@ -56,16 +57,16 @@ for unit in [1e-200, 1.0, 1e200] {
 #+end_src
 
 The first pair has label 0 and the second has label 1 in all three
-units. The bandwidth and the duplicate tolerance in this function
+units. The kernel width and the duplicate tolerance in this function
 are fractions of the cloud radius. The lower-level Rust function
 =collapse_prototypes= takes an absolute tolerance in the units of the
 descriptors.
 
-** Package a Linux release
+** Linux release packaging
 
-From the checkout root, run =bash scripts/package_linux.sh=. It builds
-the program and a CPython 3.12 wheel, runs the Python examples against
-the wheel and writes both files and =SHA256SUMS= under =dist/vVERSION=.
+The packaging script =scripts/package_linux.sh= compiles the program and a
+CPython 3.12 wheel from the checkout root, runs the Python examples against
+the wheel, and writes both files plus =SHA256SUMS= under =dist/vVERSION=.
 
 Enter those filenames and SHA-256 digests in =docs/releases.json=.
 Keep each release in its own directory. The manual build checks both
@@ -78,7 +79,7 @@ uv run --script docs/build.py --output docs/build --downloads dist
 
 * Map 3,451 structures
 
-The [[file:../../examples/cosmo-lj38/README.org][LJ38 example]] ships with the ten coordination descriptors and a
+The [[file:../../examples/cosmo-lj38/README.org][LJ38 example]] includes the ten coordination descriptors and a
 committor per frame. Run the pipeline from the repository root with
 =uv= on the path.
 
@@ -114,7 +115,7 @@ four reference structures.
 
 #+end_export
 
-Data adapted from M. Ceriotti, [[https://github.com/lab-cosmo/sampling-tutorial/tree/bf9b1018215102021847ffb374706defbbe0c16e/ex5][exercise 5, Statistical methods in atomistic computer simulations]] (2019).
+These LJ38 cell maps and observations adapt data from M. Ceriotti, [[https://github.com/lab-cosmo/sampling-tutorial/tree/bf9b1018215102021847ffb374706defbbe0c16e/ex5][exercise 5, Statistical methods in atomistic computer simulations]] (2019).
 The maps, coordination histograms and rendered structures are available
 under [[https://creativecommons.org/licenses/by-sa/4.0/][CC BY-SA 4.0]].
 
@@ -126,9 +127,10 @@ parallel calculation groups pairs by row and combines the partial
 stresses, weights and gradients in a fixed order with =Sum2= from
 [[https://rgsafemath.rgoswami.me/][rgsafemath]].
 
-Run this check from =examples/cosmo-lj38= with the same executable
-on the path. It reads the 200 landmarks in =out/lj38.lm= and repeats
-the 40 optimisation steps with one worker and with two.
+To verify that parallel calculation, run this check from =examples/cosmo-lj38=
+with the same executable on the path. It reads the 200 landmarks in
+=out/lj38.lm= and repeats the 40 optimisation steps with one worker and
+with two.
 
 #+begin_src sh
 for n in 1 2; do
@@ -145,19 +147,19 @@ compilers or processors may produce different floating-point results.
 
 * Where does the map extrapolate?
 
-Starting from this structure, how likely is the cluster to reach
-basin B before basin A? The committor gives this probability. Fit
-the log odds so the Gaussian process can predict any real value.
-The inverse transform puts the colours back on a probability scale.
+The committor gives the probability that a cluster starting from a given
+structure reaches basin B before basin A. Fit the log odds so the Gaussian
+process can predict any real value. The inverse transform puts the colours
+back on a probability scale.
 
 The fit uses 400 of the 3,451 frames, chosen with a fixed seed.
 To keep the logarithms finite, the fit clips training probabilities
 to the interval [0.001, 0.999]. The measured panel retains the
 original values.
 
-Run both commands from the repository root with the files from the
-projection in place. They use =chemparseplot= and =rgpycrumbs= in
-isolated environments.
+To reproduce that 400-frame fit, run both commands from the repository root
+with the files from the projection in place. They use =chemparseplot= and
+=rgpycrumbs= in isolated environments.
 
 #+begin_src sh
 uv run --script scripts/committor_chemgp.py --out examples/cosmo-lj38/out
@@ -216,19 +218,19 @@ with np.load("out/lj38_committor_chemgp.npz") as data:
 3051 0.133 0.325
 #+end_example
 
-The last two numbers are the errors for the displayed map and the
-constant map. All frames contribute to the projection. Only the
-committor values for the 400 selected frames enter the fit. This
-checks interpolation within one sample. A different trajectory would
-be needed to test transfer.
+In that lookup output, the last two numbers are the mean absolute errors
+for the displayed map and the constant map. All frames contribute to the
+projection. Only the committor values for the 400 selected frames enter the
+fit. This checks interpolation within one sample. A different trajectory
+would be needed to test transfer.
 
 ** What the sample density tells us
 
 The second command fits the relative cost of observing a cell.
 This cost answers a different question. A frequently sampled cell
-can contain trajectories that reach either basin. The frames come
-from a transition-state sample. Their counts alone cannot tell us
-the equilibrium free energy or a transition rate.
+can contain trajectories that reach either basin. Because the frames come
+from a transition-state sample, their counts reflect local occupancy
+rather than equilibrium free energies or transition rates.
 
 #+begin_export rst
 .. figure:: /_figures/landfold/lj38_oos_chemgp.png
@@ -248,7 +250,7 @@ the Gaussian process varies across the plane. For a dark page use
 =grid-dark.png=, =density-dark.png= or =lj38_oos_chemgp-dark.png=.
 Each pair has the same colour scale.
 
-Download the [[https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/c4acdfb16f0addd5640761d37f1fe982be231be0/landfold/lj38_oos_chemgp.pdf][occupancy fit]] and [[https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/c4acdfb16f0addd5640761d37f1fe982be231be0/landfold/lj38_oos_chemgp.npz][its numerical archive]]. The archive
+For those same sample views, download the [[https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/c4acdfb16f0addd5640761d37f1fe982be231be0/landfold/lj38_oos_chemgp.pdf][occupancy fit]] and [[https://huggingface.co/datasets/HaoZeke/plot-docs/resolve/c4acdfb16f0addd5640761d37f1fe982be231be0/landfold/lj38_oos_chemgp.npz][its numerical archive]]. The archive
 includes all four positions from =allrefs.proj=. Both comparisons
 adapt [[https://github.com/lab-cosmo/sampling-tutorial/tree/bf9b1018215102021847ffb374706defbbe0c16e/ex5][M. Ceriotti's exercise 5 data]] under [[https://creativecommons.org/licenses/by-sa/4.0/][CC BY-SA 4.0]].
 
@@ -257,7 +259,7 @@ adapt [[https://github.com/lab-cosmo/sampling-tutorial/tree/bf9b1018215102021847
 Optional CPython module (=embed_euclid=, =project_euclid=,
 =farthest_euclid=, =fes_xy=, plus =pairwise_euclid=, =mds_euclid=,
 =suggest_scale=, =joint_hist=). pyo3/numpy stay on 0.29 so the graph
-shares one major with dlpk 0.4.1. Do not enable =dlpk/pyo3= (that
+shares one major with dlpk 0.4.1. Keep =dlpk/pyo3= disabled (enabling it
 would add a second =pyo3-ffi= =links = "python"= edge).
 
 #+begin_src sh
@@ -266,9 +268,10 @@ bash scripts/check_pyo3_pin.sh
 cargo check --release --features python
 #+end_src
 
-Build the extension and import the wheel with its plotting dependencies
-in an isolated Python environment. Use an empty =dist= directory so that
-the glob selects only the wheel for this build.
+Build the CPython extension and import the wheel with its plotting
+dependencies in an isolated Python environment once that pyo3 pin passes.
+Use an empty =dist= directory so that the glob selects only the wheel for
+this build.
 
 #+begin_src bash
 uv run --no-project --python 3.12 --with 'maturin>=1.7,<2' \
@@ -278,8 +281,8 @@ uv run --no-project --python 3.12 --with "${wheels[0]}[chemparseplot]" \
   python -c "import landfold; print(landfold.fes_xy.__doc__)"
 #+end_src
 
-=landfold --version= is the CLI binary and does not load the
-extension. =Solver::Standard= stays the default full-pair CG.
+=landfold --version= invokes the standalone CLI binary without loading the
+Python extension. =Solver::Standard= stays the default full-pair CG.
 
 * C++ oracle goldens
 
@@ -294,10 +297,11 @@ cargo test --release --test cpp_parity
 #+end_src
 
 The oracle links =libdimred.o= + =libtoolbox= and dumps f/df, pairwise
-Euclid/PBC, Torgerson MDS pairwise distances of the private embedding
-=p=, =NLDRITERChi= χ/∇χ, one-point query χ, and Gonzalez
-farthest-point indices. =landfold mds --distances= prints the same
-invariant (full matrix) from the Rust Torgerson path.
+Euclidean and periodic boundary condition (PBC) distances, Torgerson
+multidimensional scaling (MDS) pairwise distances of the private embedding
+=p=, =NLDRITERChi= χ/∇χ, one-point query χ, and Gonzalez farthest-point
+indices. =landfold mds --distances= prints the same invariant (full matrix)
+from the Rust Torgerson path.
 
 * Torgerson MDS
 
@@ -308,11 +312,13 @@ landfold mds -D 30 -d 2 --distances < landmarks.dat > landmarks.mds.dist
 * Scale and transfers
 
 Ceriotti plotted \(P(D)\) and treated a globally isometric 2-D MDS of
-the raw distances as a bad fit for those molecular histograms (PNAS
-2011). That is an observation, not a proof. The C++ answer is the
-sigmoid plus =dimdist= (joint \(P(D,d)\)). =dist --suggest= reads
-\(\sigma\) from the pairwise CDF knee (JCTC 2013 Appendix A).
-=ceriotti,σ,a,b= reproduces PNAS/JCTC.
+the raw distances as a bad fit for those molecular histograms
+(*Proceedings of the National Academy of Sciences* 2011). That empirical
+remark describes those histograms. The C++ answer is the sigmoid plus
+=dimdist= (joint \(P(D,d)\)). =dist --suggest= reads \(\sigma\) from the
+pairwise cumulative distribution function (CDF) knee (*J. Chem. Theory
+Comput.* 2013 Appendix A). =ceriotti,σ,a,b= reproduces the 2011 and 2013
+panels.
 
 #+begin_src sh
 landfold dist -D 10 --suggest < ts.cv
@@ -341,7 +347,8 @@ and =landfold.solvers()=.
 * Landmarks
 
 C++ =dimlandmark= modes: =stride=, =random=, =minmax= (Gonzalez
-farthest-point, DOI [[https://doi.org/10.1016/0304-3975(85)90224-5][10.1016/0304-3975(85)90224-5]]),
+farthest-point, Digital Object Identifier (DOI)
+[[https://doi.org/10.1016/0304-3975(85)90224-5][10.1016/0304-3975(85)90224-5]]),
 =resample=, =staged=. =--seed= picks the first index modulo N
 (=minmax= / =random= / =resample=). =--indices= writes a
 =# indices ...= comment so the point table stays readable by
@@ -357,7 +364,8 @@ landfold landmarks -D 30 -n 200 --mode minmax --seed 1 --indices --voronoi \
 
 A new high-D row is dropped onto the landmark map by a coarse then
 fine χ grid on =[-gw, gw]^2=, optionally polished by =--refine=
-Polak-Ribiere + Brent steps (Ceriotti, Tribello, Parrinello, JCTC 2013,
+Polak-Ribiere + Brent steps (Ceriotti, Tribello, Parrinello,
+*J. Chem. Theory Comput.* 2013,
 DOI [[https://doi.org/10.1021/ct3010563][10.1021/ct3010563]]). =--grid= is =gw,g1,g2=. =--print-error=
 appends χ and the nearest-landmark HD distance.
 
@@ -370,7 +378,7 @@ landfold project -D 30 -d 2 --high-file landmarks.dat --low-file landmarks.ld \
 * Free-energy surface
 
 =F/kT = -ln(ρ/ρ_max)= on a 2-D histogram (Ferrenberg and Swendsen,
-PRL 1989, DOI [[https://doi.org/10.1103/PhysRevLett.63.1195][10.1103/PhysRevLett.63.1195]]). Empty bins are
+*Phys. Rev. Lett.* 1989, DOI [[https://doi.org/10.1103/PhysRevLett.63.1195][10.1103/PhysRevLett.63.1195]]). Empty bins are
 =nan=. =--svg= is the heatmap; =--csv= is =x y F rho=. Optional
 =--frames= plus =--cn-csv= writes the integer coordination histogram
 used by the cluster-FES figure class. Bounds default to a 5% pad of
@@ -378,7 +386,7 @@ the data; pass =--xmin --xmax --ymin --ymax= to fix the box
 (course LJ38 map: about =[-15,15]^2=). =--blur= is a separable
 Gaussian of the counts; =--floor= keeps the largest connected body and
 gives an empty bin inside it the highest =F= of the body; =--fmax= is the
-colour-scale clip (JCTC 2013 panel uses 2).
+colour-scale clip (*J. Chem. Theory Comput.* 2013 panel uses 2).
 
 #+begin_src sh
 landfold fes --input colvar.ld --nx 80 --ny 80 --kt 0.168 \
@@ -431,16 +439,17 @@ for degrees in range(90, 151, 2):
 write("water.xyz", frames)
 #+end_src
 
-SOAP with separate channels for hydrogen (1) and oxygen (8) has 390
-columns here. The first line of =soap.hd= repeats this number and all
-settings.
+Smooth Overlap of Atomic Positions (SOAP) with separate channels for
+hydrogen (1) and oxygen (8) has 390 columns here. The first line of
+=soap.hd= repeats this number and all settings.
 
 #+begin_src sh
 landfold describe --input water.xyz --settings '{"species_vocab": [1, 8]}' > soap.hd
 landfold embed -D 390 -d 2 < soap.hd > soap.ld
 #+end_src
 
-The 31 points of =soap.ld= follow one curve in the order of the angle.
+Embedded from those 390 columns across the hydrogen and oxygen channels,
+the 31 points of =soap.ld= follow one curve in the order of the angle.
 Turn or move a molecule before you save it, and its row stays the same.
 
 =--descriptor= selects one of six descriptors.
@@ -468,12 +477,12 @@ for name in fcc ico; do
 done
 #+end_src
 
-Q4 and Q6 are 0.197 and 0.579 for the truncated octahedron. They are 0.159
-and 0.531 for the icosahedral structure. A perfect fcc crystal has 0.191
-and 0.575.
+For those two LJ38 reference structures, the Steinhardt parameters Q4 and
+Q6 are 0.197 and 0.579 for the truncated octahedron, and 0.159 and 0.531
+for the icosahedral structure. A perfect fcc crystal has 0.191 and 0.575.
 
-Every frame brings its own species, cell and periodic axes. The same table
-is available in Rust.
+Every frame brings its own species, cell and periodic directions. The same
+table is available in Rust.
 
 #+begin_src rust
 use landfold::featurize::rgdesc_core::{SoapConfig, SoapDescriptor};
@@ -487,14 +496,15 @@ let table = featurize_con_frames(&plan, &frames)?;
 let classes = decaf_from_descriptors(table.view(), &DecafOptions::default())?;
 #+end_src
 
-=featurize_trajectory= takes coordinates that do not come from a file.
+=featurize_trajectory= accepts in-memory coordinate arrays directly.
 
 * Trace a map to its eOn run
 
 =landfold provenance= writes a record of a structure file that
 [[https://eondocs.org/][eOn]] made. The record has the SHA-256 digest of the file, its length unit
-and the IDs of its frames. It also has the stamp that the eOn client left in
-=results.dat=. A small band of platinum is in the repository.
+and the IDs of its frames. It also captures the engine metadata that the
+eOn client wrote to =results.dat=. A small band of platinum is in the
+repository.
 
 #+begin_src sh
 cargo build --locked --release --features readcon,rgdesc --bin landfold
@@ -504,11 +514,11 @@ landfold provenance --input $band/neb.con --results $band/results.dat \
 landfold describe --input $band/neb.con --descriptor inverse-distance > band.hd
 #+end_src
 
-The seven images have the IDs 0 to 6, and their lengths are in angstrom.
+The seven images have the IDs 0 to 6, and their lengths are in Ångström.
 The client was built from commit =64774a7b= and took the forces from
 =morse_pt= in rgpot 3.7.0.
 
-The stamp is complete when [[https://eondocs.org/user_guide/optimizer.html][rgmin runs the optimizer]]. Set
+The provenance record is complete when [[https://eondocs.org/user_guide/optimizer.html][rgmin runs the optimizer]]. Set
 =opt_backend = rgmin= for the run, with a client whose =--features= list
 has =rgmin minimizers: enabled=.
 
@@ -545,5 +555,5 @@ let (schema, source) = Provenance::from_eon_artifact(&entry)?;
 Landfold knows protocol 1 of eOn, rgpot and eindir. An objective of rgpot
 or eindir also needs the ABI of the eindir release that this build links and
 layout 1, which rgpot 3.8 and 4.0 write, or layout 3, which rgpot 4.1 writes.
-A record that does not fit is an error, before Landfold reads a structure
-or a point.
+A mismatched record raises an error before Landfold reads a structure or a
+point.

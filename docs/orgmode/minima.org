@@ -1,9 +1,9 @@
 #+TITLE: Where do the 64 minima go?
 
-The energy of a quenched cluster does not depend on the two coordinates
-used to display it. Its neighbours on the page do. Hold the 64 structures
-fixed and change the distance between structures. Follow the star and the
-diamond across the maps. The gap stays at 0.67605 ε.
+The energy of a quenched cluster remains invariant under the choice of two
+display coordinates, whereas its neighbours on the page change with that choice.
+Hold the 64 structures fixed and change the distance between structures. Follow
+the star and the diamond across the maps. The gap stays at 0.67605 ε.
 
 #+begin_export rst
 .. figure:: /_figures/landfold/minima/pair_energy_gp-web.png
@@ -40,11 +40,13 @@ contains the 114 eigenvalues for one structure.
 
 * Change the descriptor
 
-The [[file:../../examples/lj38-book/run.sh][driver]] embeds 20 landmarks and projects the full set onto their plane.
-The =pair= run sorts the 703 pair distances of each structure. The =soap=
-option here denotes the radial and angular histogram in this example.
-Both commands write a full-resolution PNG, a smaller web image and a PDF
-for each interpolation method.
+To compare descriptors on the same quenched set, we run the
+[[file:../../examples/lj38-book/run.sh][driver]] to embed 20 landmarks and
+project all 64 structures onto their plane. The =soap= option computes the
+radial and angular histogram, in contrast to the =pair= run that sorts the
+703 pair distances of each structure. Both runs yield a full-resolution
+Portable Network Graphics (PNG) image, a smaller web preview, and a PDF
+for each interpolation scheme.
 
 #+begin_src bash
 NLAND=20 KIND=pair METHOD=both bash examples/lj38-book/run.sh

@@ -1,4 +1,4 @@
-# landfold
+# Landfold
 
 Map high-dimensional structures onto a plane, project new configurations
 onto that same map and see which measurements separate them.
@@ -25,8 +25,8 @@ checks the same geometry across 400 orders of magnitude with
 
 With Rust and [uv](https://docs.astral.sh/uv/) installed, run these commands
 from the repository root. The [LJ38 example](examples/cosmo-lj38/README.org)
-includes the data and writes PNG, PDF, SVG and the underlying grid to
-`examples/cosmo-lj38/out/`.
+includes the data and writes Portable Network Graphics (PNG), PDF, SVG and
+the underlying grid to `examples/cosmo-lj38/out/`.
 
 ```sh
 cargo build --release --locked --bin landfold
@@ -55,7 +55,7 @@ The example adapts [M. Ceriotti's exercise 5](https://github.com/lab-cosmo/sampl
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 Landfold (Landscape And Nonlinear Distance Folding Onto Low Dimensions)
 implements sketch-map following Ceriotti, Tribello and
-Parrinello, *PNAS* **2011**,
+Parrinello, *Proceedings of the National Academy of Sciences* **2011**,
 [10.1073/pnas.1108486108](https://doi.org/10.1073/pnas.1108486108).
 Each published kernel cites its paper in rustdoc.
 
@@ -98,52 +98,57 @@ initialiser; `--distances` prints pairwise distances of the embedding
 (the C++ Torgerson pairwise invariant).
 
 `--stretch refs.cv` lengthens high-D distances along a named contrast
-(two reference rows). \(\alpha\) is the MAP of a one-dimensional
-posterior: pair labels (same class / different) are Bernoulli with
-probability \(F(D(\alpha))\), the same transfer as χ, flat prior on
-\(\alpha\ge 0\). The plug-in median of \((\sigma^2-D_0^2)/p^2\) is
-printed as `plugin` and is biased high. Pass `--alpha` only to override.
+(two reference rows). \(\alpha\) is the maximum a posteriori (MAP)
+estimate of a one-dimensional posterior: pair labels (same class /
+different) are Bernoulli with probability \(F(D(\alpha))\), the same
+transfer as χ, flat prior on \(\alpha\ge 0\). The plug-in median of
+\((\sigma^2-D_0^2)/p^2\) is printed as `plugin` and is biased high. Pass
+`--alpha` only to override.
 
 `landfold embed --phate` is Moon et al., *Nat. Biotechnol.* **37**, 1482
 (2019), [10.1038/s41587-019-0336-3](https://doi.org/10.1038/s41587-019-0336-3):
 locally scaled diffusion (Rohrdanz, Zheng, Maggioni, Clementi,
 *J. Chem. Phys.* **134**, 124116 (2011)) raised to a von Neumann
-entropy time, then Torgerson MDS of the information-potential
-distance. `landfold project --phate` places new rows by a Nyström
-potential and a metric MDS fit against the stored landmark map.
-This is not a Ceriotti transfer and does not use χ.
+entropy time, then Torgerson multidimensional scaling (MDS) of the
+information-potential distance. `landfold project --phate` places new rows
+by a Nyström potential and a metric MDS fit against the stored landmark
+map. This diffusion-potential arm operates on transition probabilities
+directly without a Ceriotti transfer or χ stress.
 
-`landfold embed --nearfar` is identity on the near band `D≤σ` and the
-far band `D≥τ` (Ceriotti's sigmoid sends every large `D` to 1, so
-those pairs cannot be told apart) plus a Riesz `s=2` energy
-(Saff-Kuijlaars) for spacing. Cuts default to the pairwise 25th and
-75th percentiles. This is not a rank-CDF flatten.
+The `--nearfar` arm replaces the Ceriotti transfer with identity on the
+near band `D≤σ` and the far band `D≥τ` (where Ceriotti's sigmoid sends
+every large `D` toward 1, collapsing far-pair separation) plus a Riesz
+`s=2` energy (Saff-Kuijlaars) for spacing. Cuts default to the pairwise
+25th and 75th percentiles, preserving metric distances rather than
+flattening by rank.
 
 `landfold embed --bands` keeps all three scales: identity on `D≤σ`,
 Ceriotti χ on the mid window (default HD `ceriotti,knee,8,1` and LD
 `ceriotti,knee,2,2` when `--fun-hd` is identity), PaCMAP
 `1/(1+d²)` repulsion on `D≥τ`, and identity on the `--pin-k`
 largest far pairs (the diameter). A target `d=D` on every far pair
-is 2-D isometric MDS of the tail and shrinks the TSE tip gap.
-`--warm` steps run mid χ only so the lobes form before far
-repulsion. `--init` starts from an existing map and, with
-default knobs, is a short polish (`riesz=0`, `warm=0`,
-`far-weight=0.5`, 80 steps): that is the TSE run that beats
-Ceriotti tip gap and `|corr ξ|`. Riesz `s=2` is near-band only.
+is 2-D isometric MDS of the tail and shrinks the
+transition-state ensemble (TSE) tip gap. `--warm` steps run mid χ only so
+the lobes form before far repulsion. `--init` starts from an existing map
+and, with default knobs, is a short polish (`riesz=0`, `warm=0`,
+`far-weight=0.5`, 80 steps): that is the TSE run that beats Ceriotti tip
+gap and `|corr ξ|`. Riesz `s=2` is near-band only.
 
-`landfold embed --axis refs.cv` is the exact projection onto the
-contrast of two reference rows: \(s_1(x)=(x-a)\cdot u/\|b-a\|\) so
-\(s_1(a)=0\), \(s_1(b)=1\), and remaining axes are residual principal
-components. Lean `axis_diff` is the isometry along that one-dimensional
-subspace. `landfold project --axis` reapplies the same formula. The
-TSE file `ts.all` does not contain the crystals; occupancy of that
-sample cannot show the basins. The axis map of a sample that includes
-the refs does, and \(s_1(1-s_1)\) is the two-well field on that axis.
+For a linear contrast map on the same TSE sample,
+`landfold embed --axis refs.cv` projects onto the contrast of two
+reference rows: \(s_1(x)=(x-a)\cdot u/\|b-a\|\) so \(s_1(a)=0\),
+\(s_1(b)=1\), and remaining coordinates come from residual principal
+components. Lean `axis_diff` verifies isometry along that one-dimensional
+subspace, and `landfold project --axis` reapplies the same formula. Because
+the TSE file `ts.all` omits the crystal structures, occupancy of that
+sample reflects only transition frames; a sample that includes the
+references recovers the basins, with \(s_1(1-s_1)\) as the two-well field
+along that contrast coordinate.
 
 `landfold embed --pacmap --w1 --uniform` is near-to-near / far-to-far
-(Wang, Huang, Rudin, Shaposhnik, *JMLR* **22**, 2021) on the
-1-Wasserstein metric of the coordination histograms, then a
-rank-uniform map of each axis. `landfold project --pacmap` is k-NN
+(Wang, Huang, Rudin, Shaposhnik, *J. Mach. Learn. Res.* **22**, 2021) on
+the 1-Wasserstein metric of the coordination histograms, then a
+rank-uniform map of each coordinate. `landfold project --pacmap` is k-NN
 interpolation of that landmark map.
 
 `asinh,sigma` is a non-saturating transfer:
@@ -152,22 +157,22 @@ and far distances stay ordered. Use it on the published landmark
 path (`--init-f --preopt`), not as a polish of a Ceriotti map.
 `ts,sigma,a,b` is Ceriotti `(sigma,a,b)` on `[0, σ]` and the
 asinh tail past `σ`, matched at `F(σ)=1/2`. Near pairs follow
-the PNAS sigmoid; far distances stay ordered.
+the 2011 sigmoid; far distances stay ordered.
 `--midweight` restricts χ to mid-scale pairs `F(D)(1-F(D))`.
-The quality figure is the PNAS joint \(P(D,d)\).
+The quality figure is the 2011 joint \(P(D,d)\).
 
-`landfold field --refs a,b --low-file chi.ld` is the MethodsX field
-on that plane: the basin coordinate
-\(\xi=d(x,a)/(d(x,a)+d(x,b))\) of the high-D descriptors, with a
-type-II MAP inverse-multiquadric GP (ChemGP NLL on \(\log\ell\))
-and posterior variance as reliability. Occupancy invert is not
-that field.
+To map a scalar observable on that same 2011 quality figure, we compute
+the MethodsX field with `landfold field --refs a,b --low-file chi.ld`. In
+contrast to occupancy inversion, this fit yields the basin coordinate
+\(\xi=d(x,a)/(d(x,a)+d(x,b))\) of the high-D descriptors via a type-II MAP
+inverse-multiquadric GP (ChemGP negative log-likelihood (NLL) on
+\(\log\ell\)), and the result reports posterior variance as reliability.
 
 `landfold embed --gapsplit` is the map licensed by
 `lean/LandfoldAlg`: the second eigenfunction `ψ` of the locally
 scaled walk, then Ceriotti χ only on pairs with `|Δψ| ≤ τ`. The
-displayed coordinates are `(ψ, s)`. Stretch *inserts* a named axis;
-gap-split *removes* the axis the sample already has. See
+displayed coordinates are `(ψ, s)`. Stretch *inserts* a named coordinate;
+gap-split *removes* the coordinate the sample already carries. See
 `lean/Statement.md`.
 
 `landfold embed --preopt` / `--grid` / `--gopt` is the C++ `dimred`
@@ -194,35 +199,39 @@ SKETCHMAP_PROTEIN=/path/to/sketchmap/examples/protein \
 scripts/ceriotti_public_bench.sh
 ```
 
-It reports stress and wall time for the standard, rgmin L-BFGS, and HiGHS
-arms, including a published-map polish with an explicit trust radius.
+The Ceriotti comparison script reports stress and wall time for the
+standard, rgmin L-BFGS, and HiGHS arms, including a published-map polish
+with an explicit trust radius.
 
-## DECAF
+## Clustering atomic environments
 
-`decaf_from_descriptors` implements the descriptor-independent stages of Lai
-et al., *J. Chem. Phys.* **159**, 024129 (2023),
-[10.1063/5.0160369](https://doi.org/10.1063/5.0160369). It accepts descriptor
-rows and uses Euclidean dissimilarity; `decaf_from_dissimilarity` accepts a
-precomputed matrix. The default uses Eq. 5 broken-stick dimensionality and
-the paper's Gaussian-smoothed first-minimum bandwidth with
-`sigma_smear = 0.0092`. `BandwidthChoice::SeparatingGap` counts a dip only
-when it is a gap between modes, and partitions a gapless cloud at its median
-nearest-neighbor distance instead of its diameter, so a disordered embedding
-is not one class. Explicit dimensions and bandwidths are available through
+`decaf_from_descriptors` implements the descriptor-independent stages of
+Density-based Clustering of Atomic Environments (DECAF), following Lai et
+al., *J. Chem. Phys.* **159**, 024129 (2023),
+[10.1063/5.0160369](https://doi.org/10.1063/5.0160369). It accepts
+descriptor rows and uses Euclidean dissimilarity;
+`decaf_from_dissimilarity` accepts a precomputed matrix. The default uses
+Eq. 5 broken-stick dimensionality and the paper's Gaussian-smoothed
+first-minimum kernel width with `sigma_smear = 0.0092`.
+`BandwidthChoice::SeparatingGap` counts a dip only when it is a gap between
+modes, and partitions a gapless cloud at its median nearest-neighbor
+distance instead of its diameter, so a disordered embedding is not one
+class. Explicit dimensions and kernel widths are available through
 `DecafOptions`.
 
-`gaussian_prototype_partition` centers descriptor rows, collapses
-near-duplicate prototypes inside a caller-supplied fraction of the cloud
-radius, and runs a weighted Gaussian mean shift at a second fraction of
-that radius. `subset_medoid` is the row nearest the centroid of a
-caller-supplied index subset. Distances within `1e-12` are ties, broken
-by the higher optional score and then by the smaller index.
+The partition routine `gaussian_prototype_partition` subtracts the mean
+from descriptor rows, merges near-duplicate prototypes inside a
+caller-supplied fraction of the cloud radius, and runs a weighted Gaussian
+mean shift at a second fraction of that radius. `subset_medoid` is the row
+nearest the centroid of a caller-supplied index subset. Distances within
+`1e-12` are ties, broken by the higher optional score and then by the
+smaller index.
 
 The fitted `Decaf` value retains the Eq. 3 eigenvalue-weighted projector for
 out-of-sample embedding, hard mean-shift labels, normalized fuzzy
 memberships, and one observed medoid representative per class. It is generic
 over descriptors. With the feature `rgdesc`, `decaf_from_soap_frames` computes
-the SOAP rows of the frames first.
+the Smooth Overlap of Atomic Positions (SOAP) rows of the frames first.
 
 C++ goldens are `tests/goldens/cpp_oracle.txt`, rebuilt on the remote
 builder by `scripts/gen_cpp_goldens.sh` against the HaoZeke `addLocks`
@@ -251,22 +260,23 @@ uv run --no-project --python 3.12 --with "${wheels[0]}[chemparseplot]" \
 
 The structured dictionaries use `coordinates` plus `stress` for embeddings,
 `coordinates` plus `chi`, `nearest_distance`, and `nearest_index` for
-projections, and `x`, `y`, `free_energy`, and `density` for FES results.
-Each includes a `schema` key and a `metadata` dictionary. The `*_result`
-functions require `metadata["provenance"]` with schema `landfold.provenance.v1`,
-`run_id`, a `sha256:`-prefixed
-input digest, `engine_id`, `protocol_family`, protocol major/minor, ABI
-layout, and DLPack major/minor fields. `rgpot` records additionally require
-the exact 40-digit `eindir_revision`. This keeps a low-dimensional plot
-joinable to the exact anneal/rgpot source without making Landfold evaluate the
+projections, and `x`, `y`, `free_energy`, and `density` for free-energy
+surface (FES) results. Each includes a `schema` key and a `metadata`
+dictionary. The `*_result` functions require `metadata["provenance"]` with
+schema `landfold.provenance.v1`, `run_id`, a `sha256:`-prefixed input
+digest, `engine_id`, `protocol_family`, protocol major/minor, ABI layout,
+and DLPack major/minor fields. `rgpot` records also require the exact
+40-digit `eindir_revision`. This keeps a low-dimensional plot joinable to
+the exact anneal/rgpot source without making Landfold evaluate the
 objective engine. Landfold reads the objective layouts 1, of rgpot 3.8 and
-4.0, and 3, of rgpot 4.1. A record of eOn, rgpot or eindir with another protocol, layout or ABI
-raises `ValueError` before any numerical work.
+4.0, and 3, of rgpot 4.1. A record of eOn, rgpot or eindir with another
+protocol, layout or ABI raises `ValueError` before any numerical work.
 
-A record from `landfold provenance` also holds the engine stamp, the length
-unit and the frame IDs of an eOn run. `to_eon_artifact` turns the schema and
-the record of a result into an entry of `landfoldArtifacts` in eOn's
-`JobResult`, and `from_eon_artifact` returns both:
+A record from `landfold provenance` also carries the engine provenance
+metadata, the length unit, and the frame IDs of an eOn run. `to_eon_artifact`
+turns the schema and the record of a result into an entry of
+`landfoldArtifacts` in eOn's `JobResult`, and `from_eon_artifact` returns
+both:
 
 ```python
 entry = landfold.to_eon_artifact(result["schema"], result["metadata"]["provenance"])
@@ -278,7 +288,8 @@ bash scripts/check_pyo3_pin.sh
 cargo tree -e features --features python
 ```
 
-`landfold --help` records the pin. The CLI itself does not link pyo3.
+`landfold --help` records the pin. The CLI binary links only Rust crates
+and leaves pyo3 confined to the Python extension.
 Python builds expose `landfold.eindir_revision`, the commit of the
 `eindir-core` in `Cargo.lock`. When another crate depends on landfold, the
 build uses the lock above its target folder; set `LANDFOLD_EINDIR_REVISION`
@@ -290,11 +301,11 @@ uncommitted changes: set `LANDFOLD_EINDIR_REVISION` at build time. This
 variable also replaces a commit that the build finds. The HDF5 bridge copies
 the value into provenance.
 
-## readcon and chemparseplot
+## Trajectory readers and plotting adapters
 
-The optional `readcon` feature reads canonical CON/CONVEL files through
-`readcon-core` while keeping complete `ConFrame` values available for
-headers, units, atom IDs, and optional sections:
+The optional `readcon` feature reads canonical `.con` and `.convel` files
+through `readcon-core` while keeping complete `ConFrame` values available
+for headers, units, atom IDs, and optional sections:
 
 ```
 cargo add --git https://github.com/lode-org/landfold landfold --features readcon
@@ -309,8 +320,8 @@ one of them from the name of the file), and the corresponding
 `*_positions` helpers when a validated `(n_atoms, 3)` array is the algorithm
 input. `read_con_batch` and `read_trajectory_batch` expose the same inputs as a
 format-neutral `FrameBatch`, retaining frame IDs, atom IDs, the length unit, and
-typed per-frame JSON metadata in `FrameBatch::metadata`. CON and Chemfiles
-adapters also preserve stable per-atom chemical symbols in
+typed per-frame JSON metadata in `FrameBatch::metadata`. The `.con` and
+Chemfiles adapters also preserve stable per-atom chemical symbols in
 `FrameBatch::atom_symbols`.
 All frames in a trajectory must retain the same atom IDs, symbols, and count.
 
@@ -320,28 +331,31 @@ version rejects Chemfiles' legacy minimum-version declaration, configure the
 native build with `CMAKE_POLICY_VERSION_MINIMUM=3.5`. The lean `readcon`
 feature works without Chemfiles or CMake.
 
-`landfold provenance` and `eon_provenance` write the provenance record of a
-structure file from an eOn run: its SHA-256 digest, the engine stamp in
-`results.dat`, the length unit and the frame IDs. `landfold fes` copies the
-record into a map, and `Provenance::to_eon_artifact` turns it into an entry of
+Using the lean `readcon` feature, `landfold provenance` and
+`eon_provenance` write the provenance record of a structure file from an
+eOn run: its SHA-256 digest, the engine metadata in `results.dat`, the
+length unit, and the frame IDs. `landfold fes` copies the record into a
+map, and `Provenance::to_eon_artifact` turns it into an entry of
 `landfoldArtifacts` in eOn's `JobResult`. The
 [manual](https://landfold.rgoswami.me/getting-started.html) traces a small
 band of platinum.
 
 With the feature `rgdesc`, `landfold describe` and
-`featurize::featurize_con_frames` compute one row of SOAP, ACE, Steinhardt or
-pair descriptors for every frame. Each frame brings its own species, cell and
-periodic axes. The [manual](https://landfold.rgoswami.me/getting-started.html)
-maps the 31 frames of a bending water molecule.
+`featurize::featurize_con_frames` compute one row of SOAP, Atomic Cluster
+Expansion (ACE), Steinhardt, or pair descriptors for every frame. Each
+frame brings its own species, cell, and periodic directions. The
+[manual](https://landfold.rgoswami.me/getting-started.html) maps the 31
+frames of a bending water molecule.
 
 The adapter functions are also re-exported at the crate root when their
 feature is enabled, so `landfold::read_con_batch` and
 `landfold::read_trajectory_batch` are available without importing the module.
 
+Those re-exported adapters return a `FrameBatch`, and
 `FrameBatch::flattened_points` converts that contract to one
 `(n_atoms * 3)` row per frame for distance embedding. The inverse
-`FrameBatch::from_flattened_points` validates HDF5/NumPy-style arrays before
-restoring frame and atom identity:
+`FrameBatch::from_flattened_points` validates HDF5/NumPy-style arrays
+before restoring frame and atom identity:
 
 ```rust
 let batch = landfold::FrameBatch::from_flattened_points(
@@ -358,37 +372,40 @@ in Rust. It consumes `/path/images`, and optionally `/path/frame_ids`,
 `/path/energies`, `/path/f_para`, `/path/rxn_coord`, `/path/gradients`, `/metadata/atom_ids`,
 `/metadata/atomic_numbers`, and `/metadata/cell`, returning the same validated
 `FrameBatch`. `/metadata/atom_symbols` is also accepted for stable chemical
-identity. Atomic numbers, symbols, and a finite 3x3 cell are retained as typed
-fields; Chemparseplot’s flattened nine-element cell representation is normalized
-to that same 3x3 field. Per-image gradients are retained as
+identity. Atomic numbers, symbols, and a finite 3-by-3 cell are retained as
+typed fields; Chemparseplot's flattened nine-element cell representation is
+normalized to that same 3-by-3 field. Per-image gradients are retained as
 `FrameBatch::gradients` with shape `(n_frames, 3 * n_atoms)`.
 `/metadata/length_unit` is retained as `FrameBatch::length_unit` when present;
-string metadata accepts variable-length Unicode/ASCII and fixed-width ASCII
-datasets up to 1024 bytes per value.
-per-image path observables are available through
+string metadata accepts variable-length Unicode or American Standard Code
+for Information Interchange (ASCII) and fixed-width ASCII datasets up to
+1024 bytes per value.
+Per-image path observables are available through
 `FrameBatch::frame_metadata` when present:
 
 ```rust
 let batch = landfold::read_hdf5_batch(path)?;
 ```
 
-HDF5 is an optional native dependency. `readcon` remains the canonical CON
-reader, `readcon-chemfiles` remains the broad foreign-format ingress, and all
-three adapters converge on `FrameBatch` before embedding. The Rust HDF5 adapter
-retains coordinate identity and the scalar path observables needed for profile
-analysis; the Python ChemGP bridge also forwards richer source metadata around
-the same coordinate contract.
+HDF5 is an optional native dependency. `readcon` remains the canonical
+`.con` reader, `readcon-chemfiles` remains the broad foreign-format
+ingress, and all three adapters converge on `FrameBatch` before embedding.
+The Rust HDF5 adapter retains coordinate identity and the scalar path
+observables needed for profile analysis; the Python ChemGP bridge also
+forwards richer source metadata around the same coordinate contract.
 
-For ChemGP NEB HDF5 files, the runnable
+For ChemGP nudged elastic band (NEB) HDF5 files, the runnable
 [`examples/chemparseplot_hdf5.py`](examples/chemparseplot_hdf5.py) bridge uses
-`chemparseplot.parse.trajectory.hdf5.load_neb_result`, reshapes its image path,
-and forwards source metadata to `embed_euclid_result`. The bridge records
-explicit frame and atom IDs, preserves optional ChemGP metadata such as atomic
-numbers and cells, retains finite per-image `energies`, `f_para`, and
-`rxn_coord` under `metadata["path_observables"]`, retains the validated
-flattened force-gradient array under `metadata["path_gradients"]`, and uses
-`None` when the source does not declare a length unit rather than guessing one.
+`chemparseplot.parse.trajectory.hdf5.load_neb_result`, rearranges its image
+path, and forwards source metadata to `embed_euclid_result`. The bridge
+records explicit frame and atom IDs, preserves optional ChemGP metadata
+such as atomic numbers and cells, and retains finite per-image `energies`,
+`f_para`, and `rxn_coord` under `metadata["path_observables"]`. It also
+retains the validated flattened force-gradient array under
+`metadata["path_gradients"]`, storing `None` whenever the source omits a
+length unit rather than guessing one.
 
 ## License
 
-MIT. See `CITATION.cff` for the papers to cite with the method.
+Massachusetts Institute of Technology (MIT) license. See `CITATION.cff` for
+the papers to cite with the method.
