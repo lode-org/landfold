@@ -194,6 +194,7 @@ def main():
         (out_dir / "_headers").write_text(
             "/*\n"
             "  Strict-Transport-Security: max-age=63072000; includeSubDomains; preload\n"
+            "  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://antics-api.turtletech.us https://snapper.turtletech.us https://app.snapper.turtletech.us https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; media-src 'self' https://huggingface.co; font-src 'self' data: https://cdn.jsdelivr.net; connect-src 'self' https://antics-api.turtletech.us https://snapper.turtletech.us https://app.snapper.turtletech.us https://cdn.jsdelivr.net; worker-src 'self' blob:; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; object-src 'none'; upgrade-insecure-requests\n"
             "  X-Content-Type-Options: nosniff\n"
             "  X-Frame-Options: DENY\n"
             "  Referrer-Policy: strict-origin-when-cross-origin\n"
@@ -236,38 +237,6 @@ def main():
             "  Cache-Control: public, max-age=86400\n\n"
             "/_static/*\n"
             "  Cache-Control: public, max-age=86400, stale-while-revalidate=604800\n",
-            encoding="utf-8",
-        )
-        (out_dir / "_routes.json").write_text(
-            json.dumps(
-                {
-                    "version": 1,
-                    "include": ["/*"],
-                    "exclude": [
-                        "/_static/*",
-                        "/_images/*",
-                        "/_sources/*",
-                        "/_downloads/*",
-                        "/downloads/*",
-                        "/robots.txt",
-                        "/sitemap.xml",
-                        "/llms.txt",
-                        "/llms-full.txt",
-                        "/searchindex.js",
-                        "/objects.inv",
-                        "/*.css",
-                        "/*.js",
-                        "/*.png",
-                        "/*.svg",
-                        "/*.ico",
-                        "/*.woff2",
-                        "/.well-known/agent-skills/*",
-                        "/.well-known/security.txt",
-                    ],
-                },
-                indent=2,
-            )
-            + "\n",
             encoding="utf-8",
         )
         skill_slug = "landfold"
